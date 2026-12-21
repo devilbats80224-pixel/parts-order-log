@@ -79,7 +79,7 @@ try{
  assert.equal(await order.locator('[data-column-value="machine"]').textContent(),'示範機台 Z');
  assert.equal(await order.locator('[data-column-value="vendor"]').textContent(),'DEMO-P-101');
  assert.equal(await order.locator('[data-column-value="internal"]').textContent(),'DEMO-T-101');
- const other=await context.newPage();await other.goto(base);
+ const other=await context.newPage();other.setDefaultTimeout(8000);await other.goto(base);
  await other.getByText('示範機台 Z',{exact:false}).waitFor();
  await cell(order,'eta','2027-01-05');
  await cell(order,'mr','MR-1');
@@ -90,10 +90,10 @@ try{
  await same.locator('input[name=value]').fill('STALE-MR');
  await cell(order,'mr','MR-2');
  await same.getByRole('button',{name:'儲存',exact:true}).click();
- await other.getByText('另一個人',{exact:false}).waitFor();
+ await other.getByText('訂單版本已變更',{exact:false}).waitFor();
  await same.getByText('MR-2',{exact:true}).waitFor();
  assert.equal(await same.getByText('STALE-MR',{exact:true}).count(),0);
- const batch=page.locator('#orders [data-batch-id]').filter({has:order});
+ const batch=page.locator('#orders [data-batch-id]').filter({hasText:'清潔墊（示範）'});
  await batch.getByText('本批合計：NT$ 1,335.00',{exact:true}).waitFor();
  await batch.getByRole('button',{name:/批新增一列/}).click();
  const append=page.locator('#orders-draft [data-row="0"]');
@@ -102,6 +102,11 @@ try{
  await page.getByRole('button',{name:'儲存訂單'}).click();
  await batch.getByText('本批合計：NT$ 2,685.50',{exact:true}).waitFor();
  assert.equal(await batch.locator('[data-order-id]').count(),3);
+ assert.equal(await order.locator('[data-column-value="totalCents"] button').count(),0);
+ await cell(order,'qty','4');
+ await batch.getByText('本批合計：NT$ 2,810.50',{exact:true}).waitFor();
+ await cell(order,'qty','3');
+ await batch.getByText('本批合計：NT$ 2,685.50',{exact:true}).waitFor();
  await order.getByText('PO-1').waitFor();
  await order.getByRole('checkbox',{name:'已到料'}).check();
  await order.and(page.locator('.received')).waitFor();
@@ -126,9 +131,18 @@ try{
  const oldOrder=page.locator('#orders [data-order-id]').filter({hasText:'清潔墊（示範）'});
  assert.equal(await page.locator('#orders [data-column-head="vendor"] .header-name').textContent(),'廠商料號');
  assert.equal(await page.locator('#orders [data-column-head="internal"] .header-name').textContent(),'台積料號');
- await page.locator('#orders .table-wrap').evaluate(e=>{e.scrollLeft=0;});
+ const wrap=page.locator('#orders .table-wrap');
+ await wrap.scrollIntoViewIfNeeded();await wrap.evaluate(e=>{e.scrollLeft=0;});
  await drag(page,'orders','name','machine',true);
  assert.equal(await page.locator('#orders thead th').first().getAttribute('data-column-head'),'name');
+ const area=await wrap.boundingBox(),panY=area.y+70;
+ assert.equal(await wrap.evaluate(e=>getComputedStyle(e).touchAction),'auto');
+ assert.equal(await page.locator('#orders [data-handle="name"]').evaluate(e=>getComputedStyle(e).touchAction),'none');
+ const swipe=await context.newCDPSession(page);
+ await swipe.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:area.x+240,y:panY}]});
+ for(let i=1;i<=8;i++)await swipe.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:area.x+240-18*i,y:panY}]});
+ await swipe.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await swipe.detach();
+ await page.waitForFunction(()=>document.querySelector('#orders .table-wrap').scrollLeft>0);
  assert.equal(await page.locator('#editor').isVisible(),false);
  const desktop=await (await engine.newContext({viewport:{width:1100,height:1020}})).newPage();
  await desktop.goto(base);await desktop.locator('#orders [data-order-id]').first().waitFor();
@@ -136,6 +150,16 @@ try{
  await drag(desktop,'orders','vendor','name');
  assert.equal(await desktop.locator('#orders thead th').first().getAttribute('data-column-head'),'vendor');
  await changeLabel(desktop,'請購人','申請同仁');
+ await desktop.getByRole('button',{name:'設定 申請同仁',exact:true}).click();
+ desktop.once('dialog',d=>d.accept());
+ await desktop.getByRole('button',{name:'移除欄位',exact:true}).click();
+ await desktop.getByText('已移除欄位；可還原。',{exact:true}).waitFor();
+ assert.equal(await desktop.locator('#orders thead').getByText('申請同仁',{exact:true}).count(),0);
+ await desktop.getByRole('button',{name:'還原',exact:true}).click();
+ await desktop.getByRole('button',{name:'還原欄位：申請同仁',exact:true}).click();
+ await desktop.locator('#orders thead').getByText('申請同仁',{exact:true}).waitFor();
+ await desktop.locator('#orders-controls').getByRole('button',{name:'關閉',exact:true}).click();
+
  await desktop.getByRole('button',{name:'設定 台積料號',exact:true}).click();
  await desktop.getByRole('button',{name:'隱藏欄位'}).click();
  await desktop.getByText('已隱藏欄位；資料不受影響。',{exact:true}).waitFor();
@@ -211,7 +235,7 @@ try{
  const savedOffer=page.locator('#orders tbody tr').filter({hasText:'V-ALT-BROWSER'});
  await savedOffer.getByText('採購指定機台',{exact:true}).waitFor();
  await savedOffer.getByText('NT$ 269.70',{exact:true}).waitFor();
- await savedOffer.locator('..').getByText('本批合計：NT$ 269.70',{exact:true}).waitFor();
+ await savedOffer.locator('xpath=..').getByText('本批合計：NT$ 269.70',{exact:true}).waitFor();
  await batch.getByText('本批合計：NT$ 2,685.50',{exact:true}).waitFor();
  await page.getByRole('button',{name:'＋ 新增訂單'}).click();
  await supply.getByLabel('料號',{exact:true}).fill('V-ALT-BROWSER');
@@ -284,7 +308,7 @@ try{
  await page.reload();await page.getByText('PO-EDITED',{exact:true}).waitFor();
  assert.equal(await page.locator('em').count(),0);
  assert.deepEqual(errors,[]);
- console.log('Browser acceptance: two code types, override, two rows, totals, custom field, follow-up, arrival highlight, cross-tab persistence, compact horizontal tables, desktop drag, mobile keyboard, independent catalog/order settings, exact multi-offer selection, independent price and code namespaces; real local .xlsx preview, ambiguity, mapping, edited cells, skipped rows, no foreign requests, and one scoped save.');
+ console.log('Browser acceptance: two code types, override, two rows, totals, custom field, follow-up, arrival highlight, cross-tab persistence, compact horizontal tables, native mobile touch drag/scroll, desktop drag, keyboard fallback, independent catalog/order settings, exact multi-offer selection, independent price and code namespaces; real local .xlsx preview, ambiguity, mapping, edited cells, skipped rows, no foreign requests, and one scoped save.');
 } catch(e){
  console.error('Browser acceptance failed:',e.message);process.exitCode=1;
 } finally{await engine?.close();await new Promise(r=>server.close(r));}

@@ -184,7 +184,7 @@ function gridOptions(scope,kind,id){
   holder.innerHTML='<div class="grid-controls restore-controls" aria-label="還原列與欄位"><span>還原列與欄位</span>'+
    (records.length||fields.length||hidden.length?'':'<span class="hint">沒有可還原的項目。</span>')+
    records.map(r=>restore('row',r.record.id,'還原列：'+r.record.name)).join('')+
-   fields.map(r=>restore('field',r.field.id,'還原欄位：'+r.field.label)).join('')+
+   fields.map(r=>restore('field',r.field.id,'還原欄位：'+(r.column?.label??r.field.label))).join('')+
    hidden.map(id=>restore('hidden',id,'顯示欄位：'+(all.find(x=>x.id===id)?.label??id))).join('')+'<button type="button" data-grid-close>關閉</button></div>';
   holder.querySelectorAll('[data-grid-restore]').forEach(b=>b.onclick=()=>{
    const id=b.dataset.gridId,baseRevision=state.revision,kind=b.dataset.gridRestore;
@@ -244,7 +244,6 @@ function values(form,scope='orders'){
  const o=Object.fromEntries(new FormData(form));
  o.custom=Object.fromEntries(customFields(state,scope).map(f=>[f.id,o['custom-'+f.id]||'']));return o;
 }
-const controls=(label)=>'<div class="form-actions"><button type="submit" class="primary">'+label+'</button></div>';
 function addPartRow(){
  const host=$('parts-draft');
  if(!host.hidden){host.querySelector('input')?.focus();return;}
