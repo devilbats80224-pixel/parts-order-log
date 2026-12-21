@@ -92,7 +92,7 @@ const run=async()=>{
  const imported={type:'material-import',rows:[{id:edited.id,version:edited.version,part:'DEMO-PRIVATE-A',updates:{mr:'MR-SYNTHETIC'}}]};
  assert.equal((await req('state',imported)).status,401);
  const applied=await req('state',imported,member);
- assert.equal(applied.status,200);assert.equal((await applied.json()).orders[0].mr,'MR-SYNTHETIC');
+ assert.equal(applied.status,200);assert.equal((await applied.json()).orders.find(o=>o.id===order.id).mr,'MR-SYNTHETIC');
  assert.equal((await req('state',imported,member)).status,409);
  const record=(await (await req('invites',undefined,owner)).json()).invites[0];
  assert.equal((await req('revoke',{id:record.id},owner)).status,200);
