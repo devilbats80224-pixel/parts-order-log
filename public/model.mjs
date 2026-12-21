@@ -49,17 +49,182 @@ function date(v){
 }
 const custom=(s,v,scope='orders')=>Object.fromEntries(customFields(s,scope).map(f=>[f.id,str(v?.[f.id],500)]));
 const details=(s,v)=>({eta:date(v.eta),mr:str(v.mr),po:str(v.po),received:v.received===true,custom:custom(s,v.custom)});
+export const activeOrders=s=>s.orders;
+export const activeParts=s=>s.parts;
+export const orderGroupId=o=>o.batchId??o.id;
+export function hiddenColumns(s,scope='orders'){return s.hiddenColumns?.[scope]??[];}
+export function visibleLayout(s,scope='orders'){
+ const hidden=new Set(hiddenColumns(s,scope));
+ return layout(s,scope).filter(c=>!hidden.has(c.id));
+}
+function totalFor(qty,cents){
+ const result=qty*cents;
+ if(!Number.isSafeInteger(result)||result<0||result>1e14)throw Error('訂單金額超過可精確處理的範圍。');
+ return result;
+}
+export function orderBatches(s){
+ const groups=new Map();
+ for(const o of activeOrders(s)){
+  const key=orderGroupId(o);
+  let g=groups.get(key);
+  if(!g){g={id:key,rows:[],totalCents:0};groups.set(key,g);}
+  g.rows.push(o);
+  g.totalCents+=totalFor(o.qty,o.unitCents);
+  if(!Number.isSafeInteger(g.totalCents))throw Error('整張訂單總價超過可精確處理的範圍。');
+ }
+ return [...groups.values()];
+}
+function setOrders(s,orders){orderBatches({orders});s.orders=orders;}
+const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+function checkKeys(o,keys){
+ if(!object(o)||!Object.keys(o).length||Object.keys(o).some(k=>!keys.includes(k)))throw Error('不允許編輯這些欄位。');
+}
+function checkRev(s,a){
+ if(!Number.isSafeInteger(a.baseRevision)||a.baseRevision!==s.revision)throw Error('另一個人已更新了資料，請重新載入再試。');
+}
+function checkVersion(a,o){
+ if(!Number.isSafeInteger(a.version)||a.version!==o.version)throw Error('訂單版本已變更，請重新載入再試。');
+}
+function requireScope(a){
+ if(!['orders','parts'].includes(a.scope))throw Error('找不到這個資料分類。');
+ return a.scope;
+}
+function qtyFor(value){
+ if((typeof value!=='string'&&typeof value!=='number')||!/^\d{1,6}$/.test(String(value))||Number(value)<1)
+   throw Error('數量須為 1 到 999999 的整數。');
+ return Number(value);
+}
+function priceFor(v){
+ if(typeof v!=='string'&&typeof v!=='number')throw Error('單價格式不正確。');
+ return money(v);
+}
+function textFor(v,max=120){
+ if(typeof v!=='string'||v.trim().length>max)throw Error('欄位內容格式不正確或過長。');
+ return v.trim();
+}
+function customPatch(s,prev,v,scope){
+ if(!object(v))throw Error('自訂欄位內容格式不正確。');
+ const ids=new Set(customFields(s,scope).map(f=>f.id));
+ const next={...prev};
+ for(const [id,value] of Object.entries(v)){
+  if(!ids.has(id))throw Error('不允許編輯已移除或不存在的欄位。');
+  next[id]=textFor(value,500);
+ }
+ return next;
+}
+function archivedValues(s,o,scope='orders'){
+ const ids=(s.removedFields?.[scope]??[]).map(entry=>entry.field.id);
+ return Object.fromEntries(ids.filter(k=>Object.hasOwn(o?.custom??{},k)).map(k=>[k,o.custom[k]]));
+}
+function stockValid(s,p){
+ if(!p.name||!p.machine||(!p.vendor&&!p.internal))throw Error('請填品名、機台及至少一種料號。');
+ if(p.vendor&&s.parts.some(x=>x.id!==p.id&&x.vendor&&norm(x.vendor)===norm(p.vendor)))
+   throw Error('廠商料號重複，請編輯既有料件。');
+ if(!p.vendor&&s.parts.some(x=>x.id!==p.id&&!x.vendor&&norm(x.internal)===norm(p.internal)))
+   throw Error('此台積料號已有未填廠商料號的資料；要增加供應料件請填不同的廠商料號。');
+}
+function editOrderRow(s,a){
+ const old=s.orders.find(o=>o.id===a.id);
+ if(!old)throw Error('找不到這筆訂單。');
+ checkVersion(a,old);
+ checkKeys(a.patch,['machine','name','vendor','internal','qty','price','eta','mr','po','received','custom']);
+ const next={...old};
+ for(const [k,v] of Object.entries(a.patch)){
+  if(k==='price')next.unitCents=priceFor(v);
+  else if(k==='qty')next.qty=qtyFor(v);
+  else if(k==='eta')next.eta=date(textFor(v));
+  else if(k==='received'){
+   if(typeof v!=='boolean')throw Error('到料狀態須為是或否。');
+   next.received=v;
+  }else if(k==='custom')next.custom=customPatch(s,old.custom,v,'orders');
+  else next[k]=textFor(v);
+ }
+ if(!next.name||!next.machine||(!next.vendor&&!next.internal))throw Error('請填品名、機台及至少一種料號。');
+ next.totalCents=totalFor(next.qty,next.unitCents);
+ next.version=old.version+1;next.updatedAt=new Date().toISOString();
+ setOrders(s,s.orders.map(o=>o.id===next.id?next:o));
+}
+function editCatalogRow(s,a){
+ checkRev(s,a);
+ const old=s.parts.find(p=>p.id===a.id);
+ if(!old)throw Error('找不到這筆料件。');
+ checkKeys(a.patch,['machine','name','vendor','internal','price','custom']);
+ const next={...old};
+ for(const [k,v] of Object.entries(a.patch)){
+  if(k==='price')next.cents=priceFor(v);
+  else if(k==='custom')next.custom=customPatch(s,old.custom,v,'parts');
+  else next[k]=textFor(v);
+ }
+ stockValid(s,next);
+ s.parts=s.parts.map(p=>p.id===next.id?next:p);
+}
+function trashRow(s,a){
+ const scope=requireScope(a),isOrder=scope==='orders';
+ const key=isOrder?'removedOrders':'removedParts',trash=s[key]??[];
+ if(!isOrder)checkRev(s,a);
+ const items=s[scope],now=new Date().toISOString();
+ if(a.type==='row-remove'){
+  const i=items.findIndex(o=>o.id===a.id);
+  if(i<0)throw Error('找不到要移除的那一列。');
+  const o=items[i];
+  if(isOrder)checkVersion(a,o);
+  const record=isOrder?{...o,version:o.version+1,updatedAt:now}:o;
+  s[key]=[...trash,{record,index:i,removedAt:now}];
+  s[scope]=items.filter(o=>o.id!==a.id);
+ }else{
+  const entry=trash.find(x=>x.record.id===a.id);
+  if(!entry)throw Error('找不到要復原的那一列。');
+  if(items.some(o=>o.id===a.id))throw Error('相同記錄已經在清單上。');
+  if(isOrder)checkVersion(a,entry.record);
+  else stockValid(s,entry.record);
+  const restored=isOrder?{...entry.record,version:entry.record.version+1,updatedAt:now}:entry.record;
+  const rebuilt=[...items];rebuilt.splice(entry.index,0,restored);
+  if(isOrder)setOrders(s,rebuilt);else s.parts=rebuilt;
+  s[key]=trash.filter(x=>x.record.id!==a.id);
+ }
+}
+function trashField(s,a){
+ const scope=requireScope(a);checkRev(s,a);
+ const fields=customFields(s,scope),all=layout(s,scope);
+ const list=s.removedFields?.[scope]??[];
+ const fieldsKey=scope==='parts'?'catalogFields':'fields';
+ const layoutKey=scope==='parts'?'catalogLayout':'columnLayout';
+ if(a.type==='field-remove'){
+  const index=fields.findIndex(f=>f.id===a.id), columnIndex=all.findIndex(f=>f.id===a.id);
+  if(index<0||columnIndex<0)throw Error('只有自訂欄位能移除；基本欄位可隱藏。');
+  if(visibleLayout(s,scope).length===1&&!hiddenColumns(s,scope).includes(a.id))throw Error('清單至少要保留一個顯示欄位。');
+  const entry={field:fields[index],index,column:all[columnIndex],columnIndex,removedAt:new Date().toISOString()};
+  s[fieldsKey]=fields.filter(f=>f.id!==a.id);s[layoutKey]=all.filter(f=>f.id!==a.id);
+  s.removedFields={...s.removedFields,[scope]:[...list,entry]};
+ }else{
+  const entry=list.find(e=>e.field.id===a.id);
+  if(!entry)throw Error('找不到要復原的自訂欄位。');
+  if(all.some(x=>x.id===a.id||labelKey(x.label)===labelKey(entry.column.label))||
+     fields.some(x=>labelKey(x.label)===labelKey(entry.field.label)))throw Error('欄位名稱重複，請先改名再復原。');
+  const nextFields=[...fields],nextCols=[...all];
+  nextFields.splice(entry.index,0,entry.field);nextCols.splice(entry.columnIndex,0,entry.column);
+  s[fieldsKey]=nextFields;s[layoutKey]=nextCols;
+  s.removedFields={...s.removedFields,[scope]:list.filter(x=>x.field.id!==a.id)};
+ }
+}
+function setVisibility(s,a){
+ const scope=requireScope(a);checkRev(s,a);
+ if(typeof a.hidden!=='boolean'||!baseFor(scope).some(([id])=>id===a.id))throw Error('只有基本欄位支援這個隱藏操作。');
+ const hidden=new Set(hiddenColumns(s,scope));
+ if(a.hidden){
+  if(!hidden.has(a.id)&&visibleLayout(s,scope).length===1)throw Error('清單至少要保留一個顯示欄位。');
+  hidden.add(a.id);
+ }else hidden.delete(a.id);
+ s.hiddenColumns={...s.hiddenColumns,[scope]:[...hidden]};
+}
+
 export function save(s,a){
  if(a.type==='part'){
    const p={id:a.id||id(),name:str(a.name),machine:str(a.machine),vendor:str(a.vendor),internal:str(a.internal),cents:money(a.price)};
-   if(!p.name||!p.machine||(!p.vendor&&!p.internal))throw Error('請填品名、機台及至少一種料號。');
    if(a.id&&!s.parts.some(x=>x.id===a.id))throw Error('找不到這筆料件。');
-   if(p.vendor&&s.parts.some(x=>x.id!==p.id&&x.vendor&&norm(x.vendor)===norm(p.vendor)))
-     throw Error('廠商料號重複，請編輯既有料件。');
-   if(!p.vendor&&s.parts.some(x=>x.id!==p.id&&!x.vendor&&norm(x.internal)===norm(p.internal)))
-     throw Error('此台積料號已有未填廠商料號的資料；要增加供應料件請填不同的廠商料號。');
+   stockValid(s,p);
    const old=s.parts.find(x=>x.id===p.id);
-   if(a.custom!=null||old?.custom!=null)p.custom=custom(s,{...old?.custom,...a.custom},'parts');
+   if(a.custom!=null||old?.custom!=null)p.custom={...archivedValues(s,old,'parts'),...custom(s,{...old?.custom,...a.custom},'parts')};
    s.parts=old?s.parts.map(x=>x.id===p.id?p:x):[...s.parts,p];
  }else if(a.type==='field'){
    const scope=a.scope??'orders';
@@ -89,24 +254,33 @@ export function save(s,a){
    if(next.some(x=>!x.label||x.label.length>30)||new Set(next.map(x=>labelKey(x.label))).size!==next.length)
      throw Error('欄位名稱必須為 1 到 30 字，且不能重複。');
    if(scope==='parts')s.catalogLayout=next;else s.columnLayout=next;
+ }else if(a.type==='edit-row'){
+   editOrderRow(s,a);
+ }else if(a.type==='edit-catalog-row'){
+   editCatalogRow(s,a);
+ }else if(a.type==='row-remove'||a.type==='row-restore'){
+   trashRow(s,a);
+ }else if(a.type==='field-remove'||a.type==='field-restore'){
+   trashField(s,a);
+ }else if(a.type==='column-visibility'){
+   setVisibility(s,a);
  }else if(a.type==='create'){
    if(!Array.isArray(a.rows)||!a.rows.length||a.rows.length>30)throw Error('請新增 1 至 30 筆料件。');
    const now=new Date().toISOString();
+   const append=Object.hasOwn(a,'batchId');
+   if(append&&(typeof a.batchId!=='string'||!s.orders.some(o=>orderGroupId(o)===a.batchId)))throw Error('找不到要加列的訂單。');
+   const batchId=append?a.batchId:id();
    const rows=a.rows.map(v=>{
     const p=s.parts.find(x=>x.id===v.partId);
     if(!p)throw Error('找不到料號，請先加入料號庫。');
     if(Object.hasOwn(v,'key')&&!matchesPartKey(p,v.key))throw Error('選定的供應料件與輸入料號不符，請重新選擇。');
     if(Object.hasOwn(v,'offerRevision')&&(v.offerRevision?.cents!==p.cents||v.offerRevision?.machine!==p.machine||v.offerRevision?.vendor!==p.vendor||v.offerRevision?.internal!==p.internal||v.offerRevision?.name!==p.name))
       throw Error('另一個人已更新這筆供應料件，請重新載入並確認價格。');
-    const qty=Number(v.qty);
-    if(!/^\d{1,6}$/.test(String(v.qty))||!Number.isSafeInteger(qty)||qty<1)throw Error('數量須為 1 到 999999 的整數。');
-    const order={id:id(),version:1,createdAt:now,updatedAt:now,partId:p.id,machine:str(v.machine)||p.machine,
-      name:p.name,vendor:p.vendor,internal:p.internal,qty,unitCents:p.cents,totalCents:p.cents*qty,...details(s,v)};
-    // The number of cents must stay exact even for extreme quantity and price.
-    if(!Number.isSafeInteger(order.totalCents)||order.totalCents>1e14)throw Error('訂單金額超過可精確處理的範圍。');
-    return order;
+    const qty=qtyFor(v.qty);
+    return {id:id(),batchId,version:1,createdAt:now,updatedAt:now,partId:p.id,machine:str(v.machine)||p.machine,
+      name:p.name,vendor:p.vendor,internal:p.internal,qty,unitCents:p.cents,totalCents:totalFor(qty,p.cents),...details(s,v)};
    });
-   s.orders.unshift(...rows.reverse());
+   setOrders(s,[...rows.reverse(),...s.orders]);
  }else if(a.type==='material-import'){
    if(!Array.isArray(a.rows)||!a.rows.length||a.rows.length>150)throw Error('匯入資料須為 1 至 150 筆訂單。');
    const index=new Map(s.orders.map((o,i)=>[o.id,i]));
@@ -142,7 +316,8 @@ export function save(s,a){
    if(i<0)throw Error('找不到這筆訂單。');
    const o=s.orders[i];
    if(o.version!==a.version)throw Error('另一個人已更新這筆訂單，請重新載入再編輯。');
-   s.orders[i]={...o,...details(s,a),updatedAt:new Date().toISOString(),version:o.version+1};
+   const d=details(s,a);d.custom={...archivedValues(s,o),...d.custom};
+   s.orders[i]={...o,...d,updatedAt:new Date().toISOString(),version:o.version+1};
  }else throw Error('不支援這個操作。');
  s.revision++;
  return s;
