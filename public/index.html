@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>料件訂單</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.mjs"></script></head>
+<body><header><div class="wrap mast"><div><p class="kicker">設備維護工具 ｜ 本機示範</p><h1>料件訂單</h1><p>查料號、開訂單、追交期。一個地方就找得到。</p></div><button id="new-top" class="primary">＋ 新增訂單</button></div></header>
+<main class="wrap">
+ <div id="counts" class="counts"></div>
+ <div class="tabs" aria-label="管理分頁"><button data-tab="orders" aria-pressed="true">訂單追蹤</button><button data-tab="parts" aria-pressed="false">料號庫</button></div>
+ <p id="message" role="status" hidden></p>
+ <section id="orders-pane" aria-label="訂單追蹤"><div class="tools"><label>搜尋訂單<input id="search" type="search" placeholder="機台、品名、料號、MR 或 PO"></label><label>到料狀態<select id="filter"><option value="all">全部</option><option value="open">未到料</option><option value="received">已到料</option></select></label><button id="field-button">＋ 自訂欄位</button></div><div id="orders"></div></section>
+ <section id="parts-pane" hidden aria-label="料號庫"><div class="tools"><label>搜尋料件<input id="part-search" type="search" placeholder="機台、品名或料號"></label><button id="part-button" class="primary">＋ 新增料件</button></div><div id="parts"></div></section>
+</main>
+<dialog id="editor"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close-dialog" type="button" aria-label="關閉">✕</button></div><div id="dialog-body"></div><p id="form-error" role="alert" hidden></p></dialog>
+<datalist id="machine-list"></datalist><datalist id="part-list"></datalist>
+</body></html>

@@ -1,0 +1,38 @@
+name: Parts orders CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  regression:
+    name: Regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Syntax and persistence
+        run: |
+          set -o pipefail
+          node --check public/app.mjs
+          npm test 2>&1 | tee /tmp/parts-test.log || {
+            printf '### Failed: Syntax and persistence\nExpected: syntax, lookup, orders, SQLite restart, and edit conflict cases pass.\nActual (first failure and case):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            head -100 /tmp/parts-test.log >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - run: npx playwright install --with-deps chromium
+      - name: Mobile browser order workflow
+        run: |
+          set -o pipefail
+          node browser/verify.mjs 2>&1 | tee /tmp/parts-browser.log || {
+            printf '### Failed: Mobile browser order workflow\nExpected: lookup, override, batch totals, custom field, follow-up, arrival highlight and cross-tab read all work.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            head -100 /tmp/parts-browser.log >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }

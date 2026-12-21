@@ -1,0 +1,1 @@
+{"name":"parts-order-log","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test"},"engines":{"node":">=24"},"devDependencies":{"playwright":"1.66.0"}}
