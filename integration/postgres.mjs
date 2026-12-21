@@ -181,7 +181,7 @@ const run=async()=>{
  const link=await p.getByLabel('新邀請連結').inputValue();
  assert.match(link,/^https:\/\/parts-test\.invalid\/#invite=/);
  const bc=await browser.newContext(profile);const bp=await bc.newPage();await bp.goto(base+new URL(link).hash);
- await bp.locator('#orders').getByText('合成測試耗材',{exact:true}).waitFor();
+ await bp.locator('#orders [data-order-id="'+order.id+'"]').getByText('合成測試耗材',{exact:true}).waitFor();
  assert.equal(new URL(bp.url()).hash,'');
  assert.equal(await bp.getByRole('button',{name:'管理邀請'}).count(),0);
  assert.equal(await bp.getByRole('button',{name:'欄位設定',exact:true}).count(),0);
