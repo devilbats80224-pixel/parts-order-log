@@ -54,6 +54,36 @@ export function save(s,a){
     return order;
    });
    s.orders.unshift(...rows.reverse());
+ }else if(a.type==='material-import'){
+   if(!Array.isArray(a.rows)||!a.rows.length||a.rows.length>150)throw Error('匯入資料須為 1 至 150 筆訂單。');
+   const index=new Map(s.orders.map((o,i)=>[o.id,i]));
+   const changes=new Map();
+   const customIds=new Set(s.fields.map(f=>f.id));
+   const now=new Date().toISOString();
+   for(const row of a.rows){
+    if(!row||typeof row!=='object'||!index.has(row.id))throw Error('匯入時找不到原訂單。');
+    const i=index.get(row.id), o=s.orders[i];
+    if(changes.has(i))throw Error('同一筆訂單不得重複匯入。');
+    if(o.version!==row.version)throw Error('訂單版本已變更，請重新整理再匯入。');
+    if(typeof row.part!=='string'||!row.part.trim()||row.part.trim().length>120||![o.vendor,o.internal].some(p=>norm(p)===norm(row.part)))
+      throw Error('匯入料號與原訂單不符。');
+    if(!row.updates||typeof row.updates!=='object'||Array.isArray(row.updates))throw Error('匯入欄位格式不正確。');
+    const next={...o,custom:{...o.custom},version:o.version+1,updatedAt:now};
+    let differs=false;
+    for(const [f,v] of Object.entries(row.updates)){
+     const cid=f.startsWith('custom:')?f.slice(7):null;
+     if((cid&&!customIds.has(cid))||(!cid&&!['mr','po','eta'].includes(f)))throw Error('不允許匯入這個欄位。');
+     if(typeof v!=='string'||!v.trim()||v.trim().length>(cid?500:120))throw Error('匯入欄位內容不正確。');
+     const val=f==='eta'?date(v):v.trim();
+     const old=cid?o.custom?.[cid]:o[f];
+     if(old&&old!==val)throw Error('不會覆蓋既有欄位，請重新確認。');
+     if(old!==val)differs=true;
+     if(cid)next.custom[cid]=val;else next[f]=val;
+    }
+    if(!differs)throw Error('沒有要補的新值。');
+    changes.set(i,next);
+   }
+   s.orders=s.orders.map((o,i)=>changes.get(i)??o);
  }else if(a.type==='edit'){
    const i=s.orders.findIndex(x=>x.id===a.id);
    if(i<0)throw Error('找不到這筆訂單。');

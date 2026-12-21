@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {app} from '../server.mjs';
+import {workbookFixture} from './material-fixture.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PARTS_PLAYWRIGHT_MODULE||'playwright');
 const server=app(':memory:');
@@ -9,7 +10,7 @@ let engine;
 try{
  engine=await chromium.launch(process.env.PARTS_BROWSER_EXECUTABLE?{executablePath:process.env.PARTS_BROWSER_EXECUTABLE}:undefined);
  const context=await engine.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
- const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await context.newPage();page.setDefaultTimeout(8000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const base='http://127.0.0.1:'+server.address().port;
  await page.goto(base);
  await page.getByRole('button',{name:'自訂欄位'}).click();
@@ -62,8 +63,62 @@ try{
  await page.getByLabel('搜尋訂單').fill('PO-1');
  assert.equal(await page.locator('#orders article').count(),1);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+
+ // Test the actual supplied workbook bytes, not a mocked parser or submit.
+ const json=async(action)=>{
+  const r=await fetch(base+'/api/state',action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action)}:undefined);
+  assert.equal(r.ok,true);return r.json();
+ };
+ await json({type:'field',label:'領料人'});
+ const added=(await json({type:'part',machine:'假料號機台',name:'原料號 12',internal:'12',price:'11'})).parts.find(x=>x.internal==='12');
+ await json({type:'create',rows:[{partId:added.id,qty:'2'}]});
+ await json({type:'create',rows:[{partId:'sample-a',machine:'唯一可選機台',qty:'8'},{partId:'sample-c',qty:'5'}]});
+ const beforeImport=await json();
+ const beforeB=beforeImport.orders.find(o=>o.vendor==='DEMO-P-102');
+ await json({type:'edit',id:beforeB.id,version:beforeB.version,po:'KEEP-ORIGINAL'});
+ await page.reload();await page.locator('#orders article').first().waitFor();
+ const writes=[], external=[];
+ page.on('request',request=>{
+  if(!request.url().startsWith(base+'/'))external.push(request.url());
+  if(request.method()==='POST')writes.push(request.postDataJSON());
+ });
+ await page.getByRole('button',{name:'匯入領料單 Excel'}).click();
+ await page.getByLabel('選擇 Excel 檔案').setInputFiles({name:'synthetic-material.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:workbookFixture()});
+ await page.getByLabel('工作表').selectOption('1');
+ await page.locator('[data-map=eta]').selectOption('5');
+ await page.getByRole('button',{name:'預覽帶入內容'}).click();
+ const line4=page.locator('[data-material-row="0"]');
+ const line5=page.locator('[data-material-row="1"]');
+ const line6=page.locator('[data-material-row="2"]');
+ await line4.getByLabel('請選對應訂單').waitFor();
+ assert.equal(await line4.getByLabel('請選對應訂單').inputValue(),'');
+ assert.equal(await line4.getByLabel('MR 單號').inputValue(),'000012');
+ await line4.getByLabel('請選對應訂單').selectOption({label:(await line4.locator('option').allTextContents()).find(x=>x.includes('唯一可選機台'))});
+ await line4.getByLabel('PO 單號').fill('PO-EDITED');
+ await line5.getByText('既有值不同',{exact:false}).waitFor();
+ assert.equal(await line6.getByLabel('MR 單號').inputValue(),'');
+ await line6.getByLabel('帶入第 6 列').uncheck();
+ assert.equal(await page.getByLabel('帶入第 7 列').isDisabled(),true);
+ assert.equal(await page.getByLabel('帶入第 8 列').isDisabled(),true);
+ assert.equal(writes.length,0);
+ await page.getByRole('button',{name:'確認帶入'}).click();
+ await page.getByText('已帶入 1 筆訂單。').waitFor();
+ assert.equal(writes.length,1);
+ assert.deepEqual(Object.keys(writes[0]).sort(),['rows','type']);
+ assert.deepEqual(Object.keys(writes[0].rows[0]).sort(),['id','part','updates','version']);
+ assert.deepEqual(external,[]);
+ const afterImport=await json(), hit=afterImport.orders.find(o=>o.machine==='唯一可選機台');
+ assert.equal(hit.mr,'000012');assert.equal(hit.po,'PO-EDITED');assert.equal(hit.eta,'2027-01-10');
+ assert.equal(hit.name,'清潔墊（示範）');assert.equal(hit.qty,8);assert.equal(hit.totalCents,100000);
+ assert.equal(hit.custom[afterImport.fields.find(f=>f.label==='領料人').id],'<em>僅文字</em>');
+ assert.equal(afterImport.orders.find(o=>o.vendor==='DEMO-P-102').po,'KEEP-ORIGINAL');
+ assert.equal(afterImport.orders.find(o=>o.vendor==='DEMO-P-103').po,'');
+ assert.equal(afterImport.orders.find(o=>o.internal==='12').mr,'');
+ assert.equal(afterImport.orders.length,beforeImport.orders.length);
+ await page.reload();await page.getByText('PO-EDITED',{exact:true}).waitFor();
+ assert.equal(await page.locator('em').count(),0);
  assert.deepEqual(errors,[]);
- console.log('Browser acceptance: two code types, override, two rows, totals, custom field, follow-up, arrival highlight, cross-tab persistence, mobile layout.');
+ console.log('Browser acceptance: two code types, override, two rows, totals, custom field, follow-up, arrival highlight, cross-tab persistence, mobile layout; real local .xlsx preview, ambiguity, mapping, edited cells, skipped rows, no foreign requests, and one scoped save.');
 } catch(e){
  console.error('Browser acceptance failed:',e.message);process.exitCode=1;
 } finally{await engine?.close();await new Promise(r=>server.close(r));}

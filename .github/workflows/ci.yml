@@ -16,6 +16,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run build
       - name: Syntax and persistence
         run: |
           set -o pipefail
@@ -59,6 +60,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run build
       - run: npx playwright install --with-deps chromium
       - name: Private invitation, SQL permissions and revocation
         env:
