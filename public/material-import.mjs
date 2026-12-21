@@ -26,7 +26,8 @@ export function chooseHeader(rows,fields=[]){
  }
  return best;
 }
-function value(cell){
+function value(cell,dest){
+ if(dest==='eta'&&cell?.isoDate)return {value:cell.isoDate,ignored:false};
  if(cell&&typeof cell==='object')return {value:'',ignored:true};
  return {value:String(cell??'').trim(),ignored:false};
 }
@@ -34,7 +35,7 @@ export function previewRows(rows,mapping,orders){
  return rows.slice(0,MAX_IMPORT_ROWS).map(r=>{
   const part=value(r.cells[mapping.part]);
   const name=value(r.cells[mapping.name]);
-  const pairs=Object.entries(mapping).filter(([k])=>k!=='part'&&k!=='name').map(([k,v])=>[k,value(r.cells[v])]);
+  const pairs=Object.entries(mapping).filter(([k])=>k!=='part'&&k!=='name').map(([k,v])=>[k,value(r.cells[v],k)]);
   const values=Object.fromEntries(pairs.map(([k,v])=>[k,v.value]));
   const candidates=[];
   const k=key(part.value);

@@ -70,6 +70,8 @@ try{
   assert.equal(r.ok,true);return r.json();
  };
  await json({type:'field',label:'領料人'});
+ const added=(await json({type:'part',machine:'假料號機台',name:'原料號 12',internal:'12',price:'11'})).parts.find(x=>x.internal==='12');
+ await json({type:'create',rows:[{partId:added.id,qty:'2'}]});
  await json({type:'create',rows:[{partId:'sample-a',machine:'唯一可選機台',qty:'8'},{partId:'sample-c',qty:'5'}]});
  const beforeImport=await json();
  const beforeB=beforeImport.orders.find(o=>o.vendor==='DEMO-P-102');
@@ -97,6 +99,7 @@ try{
  assert.equal(await line6.getByLabel('MR 單號').inputValue(),'');
  await line6.getByLabel('帶入第 6 列').uncheck();
  assert.equal(await page.getByLabel('帶入第 7 列').isDisabled(),true);
+ assert.equal(await page.getByLabel('帶入第 8 列').isDisabled(),true);
  assert.equal(writes.length,0);
  await page.getByRole('button',{name:'確認帶入'}).click();
  await page.getByText('已帶入 1 筆訂單。').waitFor();
@@ -110,6 +113,7 @@ try{
  assert.equal(hit.custom[afterImport.fields.find(f=>f.label==='領料人').id],'<em>僅文字</em>');
  assert.equal(afterImport.orders.find(o=>o.vendor==='DEMO-P-102').po,'KEEP-ORIGINAL');
  assert.equal(afterImport.orders.find(o=>o.vendor==='DEMO-P-103').po,'');
+ assert.equal(afterImport.orders.find(o=>o.internal==='12').mr,'');
  assert.equal(afterImport.orders.length,beforeImport.orders.length);
  await page.reload();await page.getByText('PO-EDITED',{exact:true}).waitFor();
  assert.equal(await page.locator('em').count(),0);
