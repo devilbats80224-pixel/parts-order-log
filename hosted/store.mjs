@@ -1,4 +1,5 @@
 import pg from 'pg';
+import {X509Certificate} from 'node:crypto';
 import {save} from '../public/model.mjs';
 export class AccessError extends Error{
  constructor(status,message){super(message);this.status=status;}
@@ -6,14 +7,19 @@ export class AccessError extends Error{
 const denied=()=>new AccessError(401,'請使用有效的邀請或管理通行碼。');
 const forbidden=()=>new AccessError(403,'這個操作只限管理者。');
 const conflict=()=>new AccessError(409,'資料已被更新，請重新載入再試。');
-export function connect(connectionString,tls=true){
+export function tlsOptions(pem){
+ if(typeof pem!=='string'||pem.length>10000||!/^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----\s*$/.test(pem))throw Error('PARTS_STORE_CA_REQUIRED');
+ try{if(!new X509Certificate(pem).ca)throw Error();}catch{throw Error('PARTS_STORE_CA_REQUIRED');}
+ return {rejectUnauthorized:true,ca:pem};
+}
+export function connect(connectionString,tls=true,ca){
  if(!connectionString)throw Error('PARTS_STORE_NOT_CONFIGURED');
  const url=new URL(connectionString);
  if(!['postgres:','postgresql:'].includes(url.protocol)||!/^parts_orders_runtime(?:\.[A-Za-z0-9-]+)?$/.test(decodeURIComponent(url.username)))throw Error('PARTS_STORE_ROLE_REQUIRED');
  // Only an app-owned role; options from the DSN must never disable TLS or inject runtime SQL.
  if([...url.searchParams.keys()].some(k=>k!=='sslmode'))throw Error('PARTS_STORE_DSN_OPTIONS_UNSUPPORTED');
  url.search='';
- return new pg.Pool({connectionString:url.href,ssl:tls?{rejectUnauthorized:true}:undefined,max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000});
+ return new pg.Pool({connectionString:url.href,ssl:tls?tlsOptions(ca):undefined,max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000});
 }
 export function store(pool,owner){
  const tx=async fn=>{
