@@ -12,7 +12,7 @@ try{
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const base='http://127.0.0.1:'+server.address().port;
  await page.goto(base);
- await page.getByRole('button',{name:'＋ 自訂欄位'}).click();
+ await page.getByRole('button',{name:'自訂欄位'}).click();
  await page.getByLabel('欄位名稱').fill('請購人');
  await page.getByRole('button',{name:'加入欄位'}).click();
  await page.getByText('已加入自訂欄位。').waitFor();
@@ -47,6 +47,18 @@ try{
  await order.and(page.locator('.received')).waitFor();
  await other.reload();
  await other.locator('#orders article.received').getByText('2027-01-05').waitFor();
+ await page.getByRole('button',{name:'自訂欄位'}).click();
+ await page.getByLabel('欄位名稱').fill('費用類別');
+ await page.getByRole('button',{name:'加入欄位'}).click();
+ await page.getByText('已加入自訂欄位。').waitFor();
+ await page.getByRole('button',{name:'自訂欄位'}).click();
+ await page.getByRole('button',{name:'上移 費用類別'}).click();
+ await page.getByRole('button',{name:'下移 費用類別'}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'上移 費用類別'}).isDisabled(),true);
+ await page.getByRole('button',{name:'關閉'}).click();
+ await page.reload();
+ await page.getByText('示範員',{exact:true}).waitFor();
+ assert.deepEqual((await order.locator('dt').allTextContents()).slice(-2),['費用類別','請購人']);
  await page.getByLabel('搜尋訂單').fill('PO-1');
  assert.equal(await page.locator('#orders article').count(),1);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

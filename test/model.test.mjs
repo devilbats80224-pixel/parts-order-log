@@ -23,3 +23,14 @@ test('reject duplicate identifiers, partial batch, invalid dates and excessive a
  save(s,{type:'create',rows:[{partId:p.id,qty:1}]}); const o=s.orders[0];
  assert.throws(()=>save(s,{type:'edit',id:o.id,version:o.version,eta:'2027-02-30'}),/日期/);
 });
+test('reorder custom fields by stable ID without changing saved order values; reject stale or duplicate order',()=>{
+ const s=fresh();save(s,{type:'field',label:'請購人'});save(s,{type:'field',label:'費用類別'});
+ const [a,b]=s.fields.map(f=>f.id);
+ save(s,{type:'create',rows:[{partId:s.parts[0].id,qty:'1',custom:{[a]:'甲',[b]:'耗材'}}]});
+ save(s,{type:'field-order',expected:[a,b],order:[b,a]});
+ assert.deepEqual(s.fields.map(f=>f.id),[b,a]);
+ assert.deepEqual(s.orders[0].custom,{[a]:'甲',[b]:'耗材'});
+ assert.throws(()=>save(s,{type:'field-order',expected:[a,b],order:[b,a]}),/另一個人/);
+ assert.throws(()=>save(s,{type:'field-order',expected:[b,a],order:[b,b]}),/排序/);
+ assert.deepEqual(s.fields.map(f=>f.id),[b,a]);
+});

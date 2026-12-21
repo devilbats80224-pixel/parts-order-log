@@ -32,6 +32,13 @@ export function save(s,a){
    if(!label||s.fields.length>=20||s.fields.some(f=>norm(f.label)===norm(label)))throw Error('欄位名稱不能空白、重複，最多 20 個自訂欄位。');
    if(['機台','品名','廠商料號','台積料號','數量','單價','總價','預計交期','已到料','mr','mr單號','po','po單號'].map(norm).includes(norm(label)))throw Error('這是現有欄位名稱。');
    s.fields.push({id:id(),label});
+ }else if(a.type==='field-order'){
+   const ids=s.fields.map(f=>f.id), matches=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+   if(!matches(a.expected,ids))throw Error('另一個人已調整欄位，請重新載入再排序。');
+   if(!Array.isArray(a.order)||a.order.length!==ids.length||new Set(a.order).size!==ids.length||a.order.some(x=>!ids.includes(x)))
+     throw Error('無法儲存欄位排序，請重新開啟。');
+   const existing=new Map(s.fields.map(f=>[f.id,f]));
+   s.fields=a.order.map(x=>existing.get(x));
  }else if(a.type==='create'){
    if(!Array.isArray(a.rows)||!a.rows.length||a.rows.length>30)throw Error('請新增 1 至 30 筆料件。');
    const now=new Date().toISOString();
