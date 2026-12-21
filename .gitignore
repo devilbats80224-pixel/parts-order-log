@@ -1,0 +1,9 @@
+data/
+*.sqlite*
+.env*
+node_modules/
+*.log
+.DS_Store
+private/
+
+.test-db-*/
