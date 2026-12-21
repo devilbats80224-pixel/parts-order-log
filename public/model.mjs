@@ -1,6 +1,26 @@
 const str=(v,max=120)=>String(v??'').trim().slice(0,max);
 const norm=v=>str(v).normalize('NFKC').toUpperCase();
 const id=()=>globalThis.crypto.randomUUID();
+const BASE=Object.freeze(Object.fromEntries([
+ ['machine','機台'],['name','品名'],['vendor','廠商料號'],['internal','台積料號'],
+ ['qty','數量'],['unitCents','單價'],['totalCents','總價'],['eta','預計交期'],
+ ['mr','MR 單號'],['po','PO 單號'],['received','已到料']
+]));
+const labelKey=v=>norm(v).replace(/\s+/g,'');
+const CATALOG=['machine','name','vendor','internal','unitCents'];
+export const customFields=(s,scope='orders')=>scope==='parts'?(s.catalogFields??[]):s.fields;
+const baseFor=scope=>scope==='parts'?CATALOG.map(k=>[k,BASE[k]]):Object.entries(BASE);
+export function layout(s,scope='orders'){
+ const fallback=new Map([...baseFor(scope),...customFields(s,scope).map(f=>[f.id,f.label])]);
+ const result=[];
+ for(const c of (scope==='parts'?s.catalogLayout:s.columnLayout)??[]){
+  if(!fallback.has(c.id))continue;
+  result.push({id:c.id,label:c.label});fallback.delete(c.id);
+ }
+ for(const [id,label] of fallback)result.push({id,label});
+ return result;
+}
+const same=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((x,i)=>x?.id===b[i].id&&x.label===b[i].label);
 export const lookup=(s,key)=>s.parts.find(p=>norm(key)&&[p.vendor,p.internal].some(n=>norm(n)===norm(key)));
 export const fresh=()=>({revision:0,fields:[],orders:[],parts:[
  {id:'sample-a',machine:'示範機台 A',name:'清潔墊（示範）',vendor:'DEMO-P-101',internal:'DEMO-T-101',cents:12500},
@@ -18,7 +38,7 @@ function date(v){
  if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==a)throw Error('請輸入有效的日期。');
  return a;
 }
-const custom=(s,v)=>Object.fromEntries(s.fields.map(f=>[f.id,str(v?.[f.id],500)]));
+const custom=(s,v,scope='orders')=>Object.fromEntries(customFields(s,scope).map(f=>[f.id,str(v?.[f.id],500)]));
 const details=(s,v)=>({eta:date(v.eta),mr:str(v.mr),po:str(v.po),received:v.received===true,custom:custom(s,v.custom)});
 export function save(s,a){
  if(a.type==='part'){
@@ -26,19 +46,37 @@ export function save(s,a){
    if(!p.name||!p.machine||(!p.vendor&&!p.internal))throw Error('請填品名、機台及至少一種料號。');
    if(a.id&&!s.parts.some(x=>x.id===a.id))throw Error('找不到這筆料件。');
    if(s.parts.some(x=>x.id!==p.id&&[x.vendor,x.internal].some(n=>norm(n)&&[p.vendor,p.internal].some(k=>norm(k)===norm(n)))))throw Error('料號重複，請編輯既有料件。');
-   s.parts=[...s.parts.filter(x=>x.id!==p.id),p];
+   const old=s.parts.find(x=>x.id===p.id);
+   if(a.custom!=null||old?.custom!=null)p.custom=custom(s,{...old?.custom,...a.custom},'parts');
+   s.parts=old?s.parts.map(x=>x.id===p.id?p:x):[...s.parts,p];
  }else if(a.type==='field'){
-   const label=str(a.label,30);
-   if(!label||s.fields.length>=20||s.fields.some(f=>norm(f.label)===norm(label)))throw Error('欄位名稱不能空白、重複，最多 20 個自訂欄位。');
-   if(['機台','品名','廠商料號','台積料號','數量','單價','總價','預計交期','已到料','mr','mr單號','po','po單號'].map(norm).includes(norm(label)))throw Error('這是現有欄位名稱。');
-   s.fields.push({id:id(),label});
+   const scope=a.scope??'orders';
+   if(!['orders','parts'].includes(scope))throw Error('找不到欄位的分類。');
+   const label=str(a.label,30),list=customFields(s,scope);
+   if(!label||list.length>=20)throw Error('欄位名稱不能空白、重複，最多 20 個自訂欄位。');
+   const reserved=scope==='orders'?['mr','po']:[];
+   if([...baseFor(scope).map(x=>x[1]),...reserved,...layout(s,scope).map(x=>x.label)].map(labelKey).includes(labelKey(label)))throw Error('欄位名稱重複，請使用其他名稱。');
+   if(scope==='parts')s.catalogFields=[...list,{id:id(),label}];
+   else s.fields.push({id:id(),label});
  }else if(a.type==='field-order'){
+   if(s.columnLayout)throw Error('另一個人已調整欄位，請重新載入再排序。');
    const ids=s.fields.map(f=>f.id), matches=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
    if(!matches(a.expected,ids))throw Error('另一個人已調整欄位，請重新載入再排序。');
    if(!Array.isArray(a.order)||a.order.length!==ids.length||new Set(a.order).size!==ids.length||a.order.some(x=>!ids.includes(x)))
      throw Error('無法儲存欄位排序，請重新開啟。');
    const existing=new Map(s.fields.map(f=>[f.id,f]));
    s.fields=a.order.map(x=>existing.get(x));
+ }else if(a.type==='column-layout'){
+   const scope=a.scope??'orders';
+   if(!['orders','parts'].includes(scope))throw Error('找不到欄位的分類。');
+   const current=layout(s,scope),ids=new Set(current.map(c=>c.id));
+   if(!same(a.expected,current))throw Error('另一個人已調整欄位，請重新載入再編輯。');
+   if(!Array.isArray(a.columns)||a.columns.length!==ids.size||new Set(a.columns.map(x=>x?.id)).size!==ids.size||
+      a.columns.some(x=>!ids.has(x?.id)))throw Error('欄位不完整或重複，請重新開啟。');
+   const next=a.columns.map(x=>({id:x.id,label:typeof x.label==='string'?x.label.trim():''}));
+   if(next.some(x=>!x.label||x.label.length>30)||new Set(next.map(x=>labelKey(x.label))).size!==next.length)
+     throw Error('欄位名稱必須為 1 到 30 字，且不能重複。');
+   if(scope==='parts')s.catalogLayout=next;else s.columnLayout=next;
  }else if(a.type==='create'){
    if(!Array.isArray(a.rows)||!a.rows.length||a.rows.length>30)throw Error('請新增 1 至 30 筆料件。');
    const now=new Date().toISOString();

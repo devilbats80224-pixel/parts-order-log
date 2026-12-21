@@ -9,7 +9,7 @@ const aliases = {
 };
 export const MAX_IMPORT_ROWS=150;
 export function chooseHeader(rows,fields=[]){
- const defs={...aliases,...Object.fromEntries(fields.map(f=>['custom:'+f.id,[f.label]]))};
+ const defs={...aliases,...Object.fromEntries(fields.map(f=>['custom:'+f.id,[f.label,f.alias].filter(Boolean)]))};
  let best={row:0,score:-1,mapping:{}};
  for(const [row,r] of rows.slice(0,25).entries()){
   const mapping={};
