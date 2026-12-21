@@ -33,13 +33,14 @@ function render(){
 async function refresh(){const r=await fetch('/api/state');if(!r.ok)throw Error('無法讀取訂單。');state=await r.json();render();}
 async function mutate(a,then){
  if(busy)return; busy=true;
- document.querySelectorAll('input[data-arrival], #editor button').forEach(el=>el.disabled=true);
+ const locked=[...document.querySelectorAll('input[data-arrival]:not(:disabled), #editor button:not(:disabled)')];
+ locked.forEach(el=>el.disabled=true);
  try{
   const r=await fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)});
   const out=await r.json();if(!r.ok)throw Error(out.error||'儲存失敗。');
   state=out;render();busy=false;then?.();
  }catch(e){if($('editor').open)fail(e.message);else {msg(e.message,true);await refresh().catch(()=>{});}}
- finally{busy=false;document.querySelectorAll('input[data-arrival], #editor button').forEach(el=>el.disabled=false);}
+ finally{busy=false;locked.forEach(el=>el.disabled=false);}
 }
 function values(form){
  const o=Object.fromEntries(new FormData(form));
@@ -90,7 +91,23 @@ function orderForm(){
 }
 $('new-top').onclick=()=>state&&begin();
 $('part-button').onclick=()=>state&&partForm();
-$('field-button').onclick=()=>{if(!state)return;open('新增自訂欄位','<form id="field-form">'+input('欄位名稱','label','','required maxlength="30" placeholder="例如：請購人"')+'<p class="hint">新舊訂單都會出現這個欄位，可逐筆填寫。</p>'+controls('加入欄位')+'</form>');$('field-form').onsubmit=e=>{e.preventDefault();mutate({type:'field',label:values(e.target).label},()=>{close();msg('已加入自訂欄位。');});};};
+function fieldManager(moveId){
+ const rows=state.fields.map((f,i)=>'<li><span>'+esc(f.label)+'</span><div class="move-buttons"><button type="button" data-field-at="'+i+'" data-step="-1" aria-label="上移 '+esc(f.label)+'" '+(i===0?'disabled':'')+'>↑ 上移</button><button type="button" data-field-at="'+i+'" data-step="1" aria-label="下移 '+esc(f.label)+'" '+(i===state.fields.length-1?'disabled':'')+'>↓ 下移</button></div></li>').join('');
+ open('自訂欄位','<p class="hint">這裡只調整自訂欄位，基本欄位維持原位。排好就會儲存，已填的內容不變。</p>'+
+ (rows?'<ol class="field-order">'+rows+'</ol>':'<p class="hint">還沒有自訂欄位。</p>')+'<form id="field-form">'+input('欄位名稱','label','','required maxlength="30" placeholder="例如：請購人"')+controls('加入欄位')+'</form>');
+ $('field-form').onsubmit=e=>{e.preventDefault();mutate({type:'field',label:values(e.target).label},()=>{close();msg('已加入自訂欄位。');});};
+ $('dialog-body').querySelectorAll('[data-field-at]').forEach(b=>b.onclick=()=>{
+  const expected=state.fields.map(f=>f.id),at=Number(b.dataset.fieldAt),to=at+Number(b.dataset.step),order=[...expected];
+  if(to<0||to>=order.length)return;
+  [order[at],order[to]]=[order[to],order[at]];
+  mutate({type:'field-order',expected,order},()=>{fieldManager(expected[at]);msg('自訂欄位順序已儲存。');});
+ });
+ if(moveId){
+  const idx=state.fields.findIndex(f=>f.id===moveId);
+  $('dialog-body').querySelector('[data-field-at="'+idx+'"]:not(:disabled)')?.focus();
+ }
+}
+$('field-button').onclick=()=>state&&fieldManager();
 $('orders').onclick=e=>{const id=e.target.dataset.edit;if(id)editForm(state.orders.find(o=>o.id===id));};
 $('orders').onchange=e=>{const id=e.target.dataset.arrival;if(!id)return;const o=state.orders.find(o=>o.id===id);mutate({...o,type:'edit',received:e.target.checked},()=>msg('到料狀態已更新。'));};
 $('parts').onclick=e=>{const a=e.target.dataset;if(a.partEdit)partForm(state.parts.find(p=>p.id===a.partEdit));if(a.use)begin(state.parts.find(p=>p.id===a.use));};
