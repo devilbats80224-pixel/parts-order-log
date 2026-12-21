@@ -1,3 +1,4 @@
+import {matchesPartKey} from './model.mjs';
 const key = (x) => String(x??'').trim().normalize('NFKC').toUpperCase();
 const label = (x) => key(x).replace(/[\s_()\-./：:]+/g,'');
 const aliases = {
@@ -39,7 +40,7 @@ export function previewRows(rows,mapping,orders){
   const values=Object.fromEntries(pairs.map(([k,v])=>[k,v.value]));
   const candidates=[];
   const k=key(part.value);
-  if(k&&part.value.length<=120)for(const o of orders)if([o.vendor,o.internal].some(v=>key(v)===k)){
+  if(k&&part.value.length<=120)for(const o of orders)if(matchesPartKey(o,part.value)){
    candidates.push(o);if(candidates.length>100)break;
   }
   const many=candidates.length>100;

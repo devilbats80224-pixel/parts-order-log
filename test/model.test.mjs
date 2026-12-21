@@ -17,7 +17,7 @@ test('two independent order rows retain original price, machine override, custom
 });
 test('reject duplicate identifiers, partial batch, invalid dates and excessive amounts',()=>{
  const s=fresh(); const p=s.parts[0];
- assert.throws(()=>save(s,{type:'part',name:'試',machine:'M',vendor:p.internal,price:'3'}),/重複/);
+ assert.throws(()=>save(s,{type:'part',name:'試',machine:'M',vendor:p.vendor,price:'3'}),/重複/);
  assert.throws(()=>save(s,{type:'create',rows:[{partId:p.id,qty:1},{partId:p.id,qty:'1.3'}]}),/數量/);
  assert.equal(s.orders.length,0); assert.throws(()=>money('10.000'),/單價/); assert.throws(()=>money('1000000000001'),/單價/);
  save(s,{type:'create',rows:[{partId:p.id,qty:1}]}); const o=s.orders[0];
@@ -71,4 +71,22 @@ test('catalog layout and custom values do not change order fields or existing ID
  assert.equal(lookup(s,p.vendor).custom[f],'A1');
  save(s,{type:'part',id:p.id,name:p.name,machine:p.machine,vendor:p.vendor,internal:p.internal,price:'130'});
  assert.equal(lookup(s,p.vendor).custom[f],'A1');
+});
+
+test('one internal part number can select multiple distinct vendor offers without a silent first match',()=>{
+ const s=fresh(), first=lookup(s,'DEMO-T-101');
+ save(s,{type:'part',name:'替代品',machine:'M-ALT',vendor:'V-ALT',internal:first.internal,price:'89.90'});
+ const alt=lookup(s,'V-ALT');
+ assert.throws(()=>save(s,{type:'create',rows:[{partId:alt.id,qty:'2',key:'DEMO-P-102'}]}),/不符/);
+ assert.throws(()=>save(s,{type:'create',rows:[{partId:alt.id,qty:'2',key:'V-ALT',offerRevision:{...alt,cents:1}}]}),/已更新/);
+ assert.equal(alt.cents,8990);
+ assert.equal(lookup(s,first.internal),undefined);
+ assert.throws(()=>save(s,{type:'part',name:'誤重複',machine:'M',vendor:'ｖ-ａｌｔ',internal:'DIFFERENT',price:'3'}),/重複/);
+ save(s,{type:'create',rows:[{partId:alt.id,qty:'3',key:first.internal}]});
+ const o=s.orders[0];
+ assert.equal(o.vendor,'V-ALT');assert.equal(o.internal,first.internal);assert.equal(o.totalCents,26970);assert.equal(o.machine,'M-ALT');
+ save(s,{type:'part',id:alt.id,name:'新名稱',machine:'M-EDIT',vendor:'V-ALT',internal:first.internal,price:'100'});
+ assert.equal(s.orders[0].unitCents,8990);assert.equal(s.orders[0].machine,'M-ALT');
+ save(s,{type:'part',name:'跨欄代碼',machine:'M-CROSS',vendor:'DEMO-T-102',internal:'INT-CROSS',price:'12.00'});
+ assert.equal(lookup(s,'DEMO-T-102'),undefined);assert.equal(lookup(s,'INT-CROSS').name,'跨欄代碼');
 });

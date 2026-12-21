@@ -128,11 +128,53 @@ try{
  assert.equal(await page.locator('#orders thead th').first().textContent(),'供應商編碼');
  assert.equal(await page.locator('#orders thead').getByText('物料位置',{exact:true}).count(),0);
 
+ // Same internal code with multiple supplier options in the real order form.
+ await page.getByRole('button',{name:'料號庫',exact:true}).click();
+ await page.getByRole('button',{name:'新增料件'}).click();
+ await page.getByLabel('機台（可自行輸入）',{exact:true}).fill('替代供應機台');
+ await page.getByLabel('品名',{exact:true}).fill('清潔墊替代供應');
+ await page.getByLabel('廠商料號',{exact:true}).fill('V-ALT-BROWSER');
+ await page.getByLabel('台積料號',{exact:true}).fill('DEMO-T-101');
+ await page.getByLabel('單價（NT$）',{exact:true}).fill('89.90');
+ await page.getByRole('button',{name:'儲存料件'}).click();
+ await page.locator('#parts tbody').getByText('V-ALT-BROWSER',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'＋ 新增訂單'}).click();
+ const supply=page.locator('[data-row="0"]');
+ await supply.getByLabel('料號',{exact:true}).fill('DEMO-T-101');
+ const menus=supply.getByLabel('選擇供應料件',{exact:true});
+ assert.equal(await menus.inputValue(),'');
+ await menus.locator('option').filter({hasText:'DEMO-P-101'}).waitFor({state:'attached'});
+ await menus.locator('option').filter({hasText:'V-ALT-BROWSER'}).waitFor({state:'attached'});
+ assert.match(await menus.locator('option').filter({hasText:'V-ALT-BROWSER'}).textContent(),/89\.90/);
+ await page.getByRole('button',{name:'儲存訂單'}).click();
+ await page.getByRole('alert').getByText('請選擇供應料件再儲存。',{exact:false}).waitFor();
+ await menus.selectOption({label:(await menus.locator('option').allTextContents()).find(x=>x.includes('V-ALT-BROWSER'))});
+ assert.equal(await supply.getByLabel('機台（可改）').inputValue(),'替代供應機台');
+ await supply.getByLabel('機台（可改）').fill('採購指定機台');
+ await supply.getByLabel('數量').fill('3');
+ await supply.getByText('這筆小計：NT$ 269.70',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'儲存訂單'}).click();
+ const savedOffer=page.locator('#orders tbody tr').filter({hasText:'V-ALT-BROWSER'});
+ await savedOffer.getByText('採購指定機台',{exact:true}).waitFor();
+ await savedOffer.getByText('NT$ 269.70',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'＋ 新增訂單'}).click();
+ await supply.getByLabel('料號',{exact:true}).fill('V-ALT-BROWSER');
+ assert.equal(await menus.isVisible(),false);
+ assert.equal(await supply.getByLabel('機台（可改）').inputValue(),'替代供應機台');
+ await page.getByRole('button',{name:'關閉'}).click();
+
  // Test the actual supplied workbook bytes, not a mocked parser or submit.
  const json=async(action)=>{
   const r=await fetch(base+'/api/state',action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action)}:undefined);
   assert.equal(r.ok,true);return r.json();
  };
+ await json({type:'part',machine:'跨欄機台',name:'跨欄供應',vendor:'DEMO-T-103',internal:'CROSS-I',price:'44.50'});
+ await page.reload();
+ await page.getByRole('button',{name:'＋ 新增訂單'}).click();
+ await supply.getByLabel('料號',{exact:true}).fill('DEMO-T-103');
+ assert.equal(await menus.inputValue(),'');
+ assert.deepEqual((await menus.locator('option').allTextContents()).slice(1).map(x=>['濾芯（示範）','跨欄供應'].find(k=>x.includes(k))),['濾芯（示範）','跨欄供應']);
+ await page.getByRole('button',{name:'關閉'}).click();
  const importFields=await json({type:'field',label:'領料人'});
  const importLayout=layout(importFields);
  await json({type:'column-layout',expected:importLayout,columns:importLayout.map(c=>c.label==='領料人'?{...c,label:'領用者'}:c)});
@@ -159,6 +201,7 @@ try{
  await line4.getByLabel('請選對應訂單').waitFor();
  assert.equal(await line4.getByLabel('領用者').inputValue(),'<em>僅文字</em>');
  assert.equal(await line4.getByLabel('請選對應訂單').inputValue(),'');
+ assert.ok((await line4.locator('option').allTextContents()).some(x=>x.includes('V-ALT-BROWSER')));
  assert.equal(await line4.getByLabel('MR 單號').inputValue(),'000012');
  await line4.getByLabel('請選對應訂單').selectOption({label:(await line4.locator('option').allTextContents()).find(x=>x.includes('唯一可選機台'))});
  await line4.getByLabel('PO 單號').fill('PO-EDITED');
@@ -185,7 +228,7 @@ try{
  await page.reload();await page.getByText('PO-EDITED',{exact:true}).waitFor();
  assert.equal(await page.locator('em').count(),0);
  assert.deepEqual(errors,[]);
- console.log('Browser acceptance: two code types, override, two rows, totals, custom field, follow-up, arrival highlight, cross-tab persistence, compact horizontal tables, desktop drag, mobile keyboard, independent catalog/order settings; real local .xlsx preview, ambiguity, mapping, edited cells, skipped rows, no foreign requests, and one scoped save.');
+ console.log('Browser acceptance: two code types, override, two rows, totals, custom field, follow-up, arrival highlight, cross-tab persistence, compact horizontal tables, desktop drag, mobile keyboard, independent catalog/order settings, exact multi-offer selection, independent price and code namespaces; real local .xlsx preview, ambiguity, mapping, edited cells, skipped rows, no foreign requests, and one scoped save.');
 } catch(e){
  console.error('Browser acceptance failed:',e.message);process.exitCode=1;
 } finally{await engine?.close();await new Promise(r=>server.close(r));}
