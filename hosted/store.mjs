@@ -21,6 +21,16 @@ export function connect(connectionString,tls=true,ca){
  url.search='';
  return new pg.Pool({connectionString:url.href,ssl:tls?tlsOptions(ca):undefined,max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000});
 }
+const structural=new Set(['field','field-order','column-layout','field-remove','field-restore','column-visibility','row-remove','row-restore']);
+function memberView(state,role){
+ if(role==='owner')return state;
+ const {removedOrders,removedParts,removedFields,...visible}=state;
+ for(const scope of ['orders','parts']){
+  const removed=new Set((removedFields?.[scope]??[]).map(x=>x.field.id));
+  if(removed.size)visible[scope]=visible[scope].map(record=>record.custom?{...record,custom:Object.fromEntries(Object.entries(record.custom).filter(([key])=>!removed.has(key)))}:record);
+ }
+ return visible;
+}
 export function store(pool,owner){
  const tx=async fn=>{
   const c=await pool.connect();
@@ -68,11 +78,11 @@ export function store(pool,owner){
    if(!r.rowCount)throw new AccessError(404,'這個邀請不存在或已撤銷。');
   }),
   read:digest=>tx(async c=>{
-   await auth(c,digest);
-   return (await c.query('SELECT state FROM parts_orders.ledger WHERE id=1')).rows[0].state;
+   const role=await auth(c,digest);
+   return memberView((await c.query('SELECT state FROM parts_orders.ledger WHERE id=1')).rows[0].state,role);
   }),
   write:(digest,a)=>tx(async c=>{
-   await auth(c,digest,a.type==='field'||a.type==='field-order'||a.type==='column-layout');
+   const role=await auth(c,digest,structural.has(a.type));
    const old=(await c.query('SELECT rev,state FROM parts_orders.ledger WHERE id=1 FOR UPDATE')).rows[0];
    if(a.type==='part'&&a.id&&a.baseRevision!==old.rev)throw conflict();
    let next;
@@ -83,7 +93,7 @@ export function store(pool,owner){
    if(Buffer.byteLength(serialized)>4000000)throw new AccessError(413,'訂單資料已達本版容量上限，請聯絡管理者。');
    const result=await c.query('UPDATE parts_orders.ledger SET rev=$1,state=$2::jsonb WHERE id=1 AND rev=$3',[next.revision,serialized,old.rev]);
    if(result.rowCount!==1)throw conflict();
-   return next;
+   return memberView(next,role);
   })
  };
 }
