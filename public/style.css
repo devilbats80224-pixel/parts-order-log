@@ -9,3 +9,4 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 @media(max-width:520px){.wrap{padding:0 12px}.mast{align-items:flex-start}.mast .primary{font-size:.84rem;padding:7px}.counts{gap:5px}.counts>div{padding:9px 6px;text-align:center}.counts span{font-size:.72rem}.form-grid{grid-template-columns:minmax(0,1fr)}.item{padding:11px}.tools label:first-child{min-width:100%;}.tools label:nth-child(2){flex:1}}
 
 .field-order{padding:0;list-style:none}.field-order li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.move-buttons{display:flex;gap:5px;flex-shrink:0}.move-buttons button{padding:6px 8px;font-size:.84rem}.move-buttons button:disabled{opacity:.4;cursor:default}
+@media(max-width:520px){.shared-mast{flex-wrap:wrap}.shared-mast>div{flex-basis:100%}}

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/api/access",
+      "destination": "/api/gateway?__r=access"
+    },
+    {
+      "source": "/api/state",
+      "destination": "/api/gateway?__r=state"
+    },
+    {
+      "source": "/api/enter",
+      "destination": "/api/gateway?__r=enter"
+    },
+    {
+      "source": "/api/logout",
+      "destination": "/api/gateway?__r=logout"
+    },
+    {
+      "source": "/api/invite",
+      "destination": "/api/gateway?__r=invite"
+    },
+    {
+      "source": "/api/invites",
+      "destination": "/api/gateway?__r=invites"
+    },
+    {
+      "source": "/api/revoke",
+      "destination": "/api/gateway?__r=revoke"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ]
+}

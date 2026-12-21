@@ -36,3 +36,38 @@ jobs:
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
+  hosted-regression:
+    name: Private hosted Postgres and browser
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: parts_ci
+          POSTGRES_PASSWORD: fixture-admin-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d parts_ci"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Private invitation, SQL permissions and revocation
+        env:
+          PARTS_TEST_ADMIN_URL: postgresql://postgres:fixture-admin-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/parts_ci
+        run: |
+          set -o pipefail
+          node integration/postgres.mjs 2>&1 | tee /tmp/parts-hosted-ci.log || {
+            printf '### Failed: Private invitation, SQL permissions and revocation\nExpected: isolated Postgres and mobile-width access controls pass.\nActual (first failure and case):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            head -100 /tmp/parts-hosted-ci.log >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
