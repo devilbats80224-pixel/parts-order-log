@@ -93,7 +93,7 @@ export async function sharingGate(){
  gate();
  try{
   let who=await request('access');
-  if(who.mode==='local'){unGate();return true;}
+  if(who.mode==='local'){document.documentElement.dataset.partsRole='local';unGate();return true;}
   if(who.mode!=='shared')throw Error('無法確認工作區存取狀態。');
   document.querySelector('.kicker').textContent='設備維護工具 ｜ 私有共用';
   if(entryHash.startsWith('#invite=')){
@@ -110,7 +110,8 @@ export async function sharingGate(){
   heading().classList.add('shared-mast');
   if(who.role==='owner')invitePanel();
   const logout=button('登出');heading().append(logout);logout.onclick=()=>request('logout',{}).then(()=>location.reload()).catch(e=>banner(e.message));
-  for(const id of ['field-button','part-field-button'])document.getElementById(id).hidden=who.role!=='owner';
+  document.documentElement.dataset.partsRole=who.role;
+  for(const id of ['field-button','part-field-button','orders-restore','parts-restore'])document.getElementById(id).hidden=who.role!=='owner';
   unGate();return true;
  }catch(e){banner(e.message);return false;}
 }
