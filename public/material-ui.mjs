@@ -1,10 +1,15 @@
 import {chooseHeader,previewRows,propose,MAX_IMPORT_ROWS} from './material-import.mjs';
+import {layout} from './model.mjs';
 
 export function materialSheet({state,open,close,fail,msg,mutate,editor,esc}){
  let workbook, activeFile=0;
  let rows=[], mapping={}, header=0, review=[], sheet=0;
  const host=()=>editor.querySelector('#material-content');
- const defs=[['part','比對用料號'],['name','品名（只顯示，不改訂單）'],['mr','MR 單號'],['po','PO 單號'],['eta','預計交期'],...state.fields.map(f=>['custom:'+f.id,f.label])];
+ const cols=layout(state), labels=new Map(cols.map(c=>[c.id,c.label]));
+ const customIds=new Set(state.fields.map(x=>x.id));
+ const fields=state.fields.map(f=>({...f,alias:labels.get(f.id)}));
+ const defs=[['part','比對用料號（'+labels.get('vendor')+'／'+labels.get('internal')+'）'],['name',labels.get('name')+'（只顯示，不改訂單）'],
+  ...cols.filter(c=>['mr','po','eta'].includes(c.id)||customIds.has(c.id)).map(c=>[customIds.has(c.id)?'custom:'+c.id:c.id,c.label])];
  const display=(x)=>typeof x==='string'?x:'';
  const colName=(i)=>i<26?String.fromCharCode(65+i):String.fromCharCode(64+Math.floor(i/26))+String.fromCharCode(65+i%26);
  const opt=(k,v,on)=>'<option value="'+esc(k)+'" '+(on?'selected':'')+'>'+esc(v)+'</option>';
@@ -81,7 +86,7 @@ export function materialSheet({state,open,close,fail,msg,mutate,editor,esc}){
    if(!next.length)throw Error('這個工作表沒有資料。');
    const e=editor.querySelector('#form-error');if(e)e.hidden=true;
    rows=next;sheet=index;
-   const found=chooseHeader(rows,state.fields);header=found.row;mapping=found.mapping;mappingPanel();
+   const found=chooseHeader(rows,fields);header=found.row;mapping=found.mapping;mappingPanel();
   }catch(e){fail(e.message);}
  };
  open('匯入領料單 Excel','<label>選擇 Excel 檔案<input id="material-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><p class="hint">Excel 只在這個瀏覽器讀取，不會上傳原檔。確認後只儲存你選的欄位。</p><div id="material-content"></div>');

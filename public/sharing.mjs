@@ -110,7 +110,7 @@ export async function sharingGate(){
   heading().classList.add('shared-mast');
   if(who.role==='owner')invitePanel();
   const logout=button('登出');heading().append(logout);logout.onclick=()=>request('logout',{}).then(()=>location.reload()).catch(e=>banner(e.message));
-  document.getElementById('field-button').hidden=who.role!=='owner';
+  for(const id of ['field-button','part-field-button'])document.getElementById(id).hidden=who.role!=='owner';
   unGate();return true;
  }catch(e){banner(e.message);return false;}
 }

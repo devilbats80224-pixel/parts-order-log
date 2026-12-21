@@ -72,7 +72,7 @@ export function store(pool,owner){
    return (await c.query('SELECT state FROM parts_orders.ledger WHERE id=1')).rows[0].state;
   }),
   write:(digest,a)=>tx(async c=>{
-   await auth(c,digest,a.type==='field'||a.type==='field-order');
+   await auth(c,digest,a.type==='field'||a.type==='field-order'||a.type==='column-layout');
    const old=(await c.query('SELECT rev,state FROM parts_orders.ledger WHERE id=1 FOR UPDATE')).rows[0];
    if(a.type==='part'&&a.id&&a.baseRevision!==old.rev)throw conflict();
    let next;

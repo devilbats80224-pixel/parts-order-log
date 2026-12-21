@@ -34,3 +34,41 @@ test('reorder custom fields by stable ID without changing saved order values; re
  assert.throws(()=>save(s,{type:'field-order',expected:[b,a],order:[b,b]}),/排序/);
  assert.deepEqual(s.fields.map(f=>f.id),[b,a]);
 });
+test('all column aliases and ordering persist without rewriting identifiers or values',async()=>{
+ const {layout}=await import('../public/model.mjs');
+ const s=fresh();save(s,{type:'field',label:'請購人'});
+ const id=s.fields[0].id,p=s.parts[0];
+ save(s,{type:'create',rows:[{partId:p.id,qty:'2',custom:{[id]:'甲'}}]});
+ const before=structuredClone({orders:s.orders,parts:s.parts,fields:s.fields});
+ const expected=layout(s);
+ assert.deepEqual(expected.slice(2,4).map(x=>x.label),['廠商料號','台積料號']);
+ const changed=[...expected.slice(2),...expected.slice(0,2)].map(x=>
+  x.id==='vendor'?{...x,label:'供應商編碼'}:x.id===id?{...x,label:'請購負責人'}:x);
+ save(s,{type:'column-layout',expected,columns:changed});
+ assert.deepEqual(layout(s),changed);assert.deepEqual({orders:s.orders,parts:s.parts,fields:s.fields},before);
+ assert.equal(lookup(s,p.vendor).id,p.id);assert.equal(lookup(s,p.internal).id,p.id);
+ assert.throws(()=>save(s,{type:'column-layout',expected,columns:changed}),/另一個人/);
+ assert.throws(()=>save(s,{type:'field-order',expected:[id],order:[id]}),/另一個人/);
+ assert.throws(()=>save(s,{type:'column-layout',expected:changed,columns:changed.map((x,i)=>i?x:{...x,label:changed[1].label})}),/重複/);
+ assert.throws(()=>save(s,{type:'column-layout',expected:changed,columns:changed.slice(1)}),/欄位/);
+ assert.throws(()=>save(s,{type:'field',label:'供應商編碼'}),/重複/);
+ save(s,{type:'field',label:'批號'});
+ assert.equal(layout(s).at(-1).label,'批號');
+ assert.deepEqual(s.orders,before.orders);
+});
+test('catalog layout and custom values do not change order fields or existing IDs',async()=>{
+ const {layout}=await import('../public/model.mjs');
+ const s=fresh(),orderBefore=layout(s);
+ save(s,{type:'field',scope:'parts',label:'保存位置'});
+ const f=s.catalogFields[0].id;const p=s.parts[0];
+ save(s,{type:'part',id:p.id,name:p.name,machine:p.machine,vendor:p.vendor,internal:p.internal,price:'125',custom:{[f]:'A1'}});
+ const old=layout(s,'parts');
+ const cols=[...old].reverse().map(x=>x.id===f?{...x,label:'存放區'}:x);
+ save(s,{type:'column-layout',scope:'parts',expected:old,columns:cols});
+ assert.deepEqual(layout(s,'parts'),cols);
+ assert.deepEqual(layout(s),orderBefore);
+ assert.equal(lookup(s,p.vendor).id,p.id);
+ assert.equal(lookup(s,p.vendor).custom[f],'A1');
+ save(s,{type:'part',id:p.id,name:p.name,machine:p.machine,vendor:p.vendor,internal:p.internal,price:'130'});
+ assert.equal(lookup(s,p.vendor).custom[f],'A1');
+});
