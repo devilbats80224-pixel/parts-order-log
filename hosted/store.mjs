@@ -71,7 +71,7 @@ export function store(pool,owner){
    if(a.type==='part'&&a.id&&a.baseRevision!==old.rev)throw conflict();
    let next;
    try{next=save(old.state,a);}catch(e){
-    throw new AccessError(/^另一個人/.test(e.message)?409:422,e.message==='不支援這個操作。'?'不支援這個操作。':e.message);
+    throw new AccessError(/^(?:另一個人|訂單版本已變更)/.test(e.message)?409:422,e.message==='不支援這個操作。'?'不支援這個操作。':e.message);
    }
    const serialized=JSON.stringify(next);
    if(Buffer.byteLength(serialized)>4000000)throw new AccessError(413,'訂單資料已達本版容量上限，請聯絡管理者。');

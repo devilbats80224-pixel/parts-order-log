@@ -109,6 +109,12 @@ function fieldManager(moveId){
  }
 }
 $('field-button').onclick=()=>state&&fieldManager();
+$('material-import-button').onclick=async()=>{
+ if(!state||busy)return;
+ try{const {materialSheet}=await import('./material-ui.mjs');await refresh();materialSheet({state,open,close,fail,msg,mutate,editor:$('editor'),esc});}
+ catch(e){msg(e.message,true);}
+};
+
 $('orders').onclick=e=>{const id=e.target.dataset.edit;if(id)editForm(state.orders.find(o=>o.id===id));};
 $('orders').onchange=e=>{const id=e.target.dataset.arrival;if(!id)return;const o=state.orders.find(o=>o.id===id);mutate({...o,type:'edit',received:e.target.checked},()=>msg('到料狀態已更新。'));};
 $('parts').onclick=e=>{const a=e.target.dataset;if(a.partEdit)partForm(state.parts.find(p=>p.id===a.partEdit));if(a.use)begin(state.parts.find(p=>p.id===a.use));};

@@ -10,3 +10,5 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 
 .field-order{padding:0;list-style:none}.field-order li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.move-buttons{display:flex;gap:5px;flex-shrink:0}.move-buttons button{padding:6px 8px;font-size:.84rem}.move-buttons button:disabled{opacity:.4;cursor:default}
 @media(max-width:520px){.shared-mast{flex-wrap:wrap}.shared-mast>div{flex-basis:100%}}
+
+#material-content>label,.material-grid,#material-content>button{margin-bottom:10px}#material-content fieldset>label{margin-bottom:8px}#material-content p{overflow-wrap:anywhere}
