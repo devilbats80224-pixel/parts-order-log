@@ -29,3 +29,11 @@ node browser/verify.mjs
 ```
 
 以上測試包括兩種料號、批次下單、自訂欄位、價錢快照、SQLite 重開、同筆衝突，以及窄版瀏覽器中的完整流程。CI 使用合成資料，不需要外部 API 或公司資料。
+
+## Vercel 私有共用版
+
+Vercel 網址會顯示登入／邀請入口，但未獲授權的訪客無法讀寫任何工作資料。管理者登入後可建立單次邀請、查看啟用狀態，並撤銷存取；成員可編輯料件或追蹤訂單，但不能發邀請、撤銷他人或管理自訂欄位。邀請連結 14 天內可開一次，啟用後瀏覽器保留 90 天。清除 Cookie 或換裝置需新邀請。管理通行碼可由管理者在 Vercel 的環境設定輪替；輪替會使既有管理者工作階段失效，不影響成員。公開 GitHub 不包含任何實際訂單或通行碼。
+
+- 使用專案專用 PostgreSQL。由資料庫管理者另建最小權限登入角色 `parts_orders_runtime`，不給超級帳號、創建角色、跳過 RLS 或其他資料庫管理權。再於**專用資料庫**一次套用 `db/parts-orders-private.sql`。程式不借用其他專案或 Supabase Data API 的角色。
+- Vercel Functions 的環境變數：`PARTS_DATABASE_URL`（專用 runtime 角色的 transaction pooler 連線，必須驗證 TLS 服務端憑證）、`PARTS_PUBLIC_ORIGIN`（實際 HTTPS 網址，不加尾斜線）、`PARTS_OWNER_TOKEN_SHA256`（以安全來源產生 32 位元組隨機資料轉為 43 字元 base64url 後，對整串字計算 SHA-256 的小寫 hex；原通行碼只在管理者自己的安全儲存，不放 Git 或設定日誌）。
+- Production 與測試資料庫分開。不要把正式連線、報價、料號或付款資訊傳入 GitHub Actions。Vercel 應只發布 GitHub 最終驗過的提交。

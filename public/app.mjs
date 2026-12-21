@@ -1,4 +1,5 @@
 import {lookup} from './model.mjs';
+import {sharingGate} from './sharing.mjs';
 let state,draft=null,busy=false;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
@@ -112,4 +113,4 @@ $('orders').onclick=e=>{const id=e.target.dataset.edit;if(id)editForm(state.orde
 $('orders').onchange=e=>{const id=e.target.dataset.arrival;if(!id)return;const o=state.orders.find(o=>o.id===id);mutate({...o,type:'edit',received:e.target.checked},()=>msg('到料狀態已更新。'));};
 $('parts').onclick=e=>{const a=e.target.dataset;if(a.partEdit)partForm(state.parts.find(p=>p.id===a.partEdit));if(a.use)begin(state.parts.find(p=>p.id===a.use));};
 for(const k of ['search','part-search','filter'])$(k).oninput=()=>state&&render();
-refresh().catch(e=>msg(e.message,true));
+sharingGate().then(allowed=>{if(allowed)return refresh();}).catch(e=>msg(e.message,true));

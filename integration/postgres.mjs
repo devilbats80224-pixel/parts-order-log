@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash,randomBytes} from 'node:crypto';
+import {createServer} from 'node:http';
+import pg from 'pg';
+import {chromium} from 'playwright';
+import {connect,store} from '../hosted/store.mjs';
+import {handler} from '../hosted/handler.mjs';
+const origin='https://parts-test.invalid';
+const own=randomBytes(32).toString('base64url'), hash=createHash('sha256').update(own).digest('hex');
+const fixture=process.env.PARTS_TEST_ADMIN_URL;
+if(!fixture)throw Error('Set PARTS_TEST_ADMIN_URL to throwaway loopback Postgres.');
+const url=new URL(fixture);
+if(url.hostname!=='127.0.0.1'||url.username!=='postgres'||url.pathname!=='/parts_ci')throw Error('Refusing non-fixture database.');
+const admin=new pg.Pool({connectionString:fixture});
+let pool,server,browser;
+const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
+const assets={'/':'index.html','/app.mjs':'app.mjs','/model.mjs':'model.mjs','/sharing.mjs':'sharing.mjs','/style.css':'style.css'};
+const run=async()=>{
+ assert.deepEqual(config.rewrites,['access','state','enter','logout','invite','invites','revoke'].map(name=>({source:'/api/'+name,destination:'/api/gateway?__r='+name})));
+ const boot=await admin.query("select current_database() AS db, to_regnamespace('parts_orders') AS app");
+ assert.deepEqual(boot.rows,[{db:'parts_ci',app:null}]);
+ await admin.query("CREATE ROLE parts_orders_runtime LOGIN PASSWORD 'ci-runtime-only'; CREATE ROLE fixture_anon NOLOGIN");
+ await admin.query(await readFile(new URL('../db/parts-orders-private.sql',import.meta.url),'utf8'));
+ const privileges=(await admin.query(`select has_schema_privilege('fixture_anon','parts_orders','usage') AS anon,
+  has_table_privilege('parts_orders_runtime','parts_orders.ledger','delete') AS deletes,
+  has_table_privilege('parts_orders_runtime','parts_orders.ledger','update') AS writes,
+  (select relrowsecurity from pg_class where oid='parts_orders.ledger'::regclass) AS rls`)).rows[0];
+ assert.deepEqual(privileges,{anon:false,deletes:false,writes:true,rls:true});
+ const rt=new URL(fixture);rt.username='parts_orders_runtime';rt.password='ci-runtime-only';
+ assert.throws(()=>connect(fixture,false),/ROLE_REQUIRED/);
+ pool=connect(rt.href,false);const api=handler(store(pool,hash),origin,hash);
+ const req=(p,b,c='',o=origin)=>api(new Request(origin+'/api/gateway?__r='+p,b===undefined?{headers:{cookie:c}}:{method:'POST',headers:{origin:o,cookie:c,'content-type':'application/json'},body:JSON.stringify(b)}));
+ assert.equal((await req('state')).status,401);
+ assert.equal((await req('state',{type:'field',label:'Fail'})).status,401);
+ assert.equal((await req('enter',{mode:'owner',code:own},'','https://evil.invalid')).status,403);
+ assert.equal((await req('enter',{mode:'owner',code:randomBytes(32).toString('base64url')})).status,401);
+ const res=await req('enter',{mode:'owner',code:own});
+ assert.equal(res.status,200);assert.match(res.headers.get('set-cookie'),/^__Host-parts_session=.+; Path=\/; HttpOnly; Secure; SameSite=Strict/);
+ const owner=res.headers.get('set-cookie').split(';')[0];
+ const i=await req('invite',{label:'測試值班'},owner),invite=new URL((await i.json()).url).hash.slice(8);
+ assert.equal(i.status,201);assert.equal(invite.length,43);
+ const attempts=await Promise.all([req('enter',{mode:'invite',code:invite}),req('enter',{mode:'invite',code:invite})]);
+ assert.deepEqual(attempts.map(x=>x.status).sort(),[200,401]);
+ const member=attempts.find(x=>x.status===200).headers.get('set-cookie').split(';')[0];
+ assert.equal((await req('invite',{label:'不得建立'},member)).status,403);
+ assert.equal((await req('invites',undefined,member)).status,403);
+ assert.equal((await req('state',{type:'field',label:'不得新增共用欄位'},member)).status,403);
+ assert.equal((await req('state',{type:'field',label:'欄位 A'},owner)).status,200);
+ const fld=await req('state',{type:'field',label:'欄位 B'},owner);
+ assert.equal(fld.status,200);
+ const expected=(await fld.json()).fields.map(f=>f.id), reorder={type:'field-order',expected,order:[...expected].reverse()};
+ assert.equal((await req('state',reorder,member)).status,403);
+ const arranged=await req('state',reorder,owner);
+ assert.equal(arranged.status,200);assert.deepEqual((await arranged.json()).fields.map(f=>f.id),reorder.order);
+ const create=await req('state',{type:'part',machine:'DEMO',name:'合成測試耗材',vendor:'DEMO-PRIVATE-A',internal:'DEMO-PRIVATE-B',price:'50.25'},member);
+ assert.equal(create.status,200);const part=(await create.json()).parts[0];
+ const order=(await (await req('state',{type:'create',rows:[{partId:part.id,qty:3}]},member)).json()).orders[0];
+ assert.equal(order.totalCents,15075);
+ const edits=await Promise.all([req('state',{...order,type:'edit',po:'PO-CONCURRENT-A'},owner),req('state',{...order,type:'edit',po:'PO-CONCURRENT-B'},member)]);
+ assert.deepEqual(edits.map(x=>x.status).sort(),[200,409]);
+ const record=(await (await req('invites',undefined,owner)).json()).invites[0];
+ assert.equal((await req('revoke',{id:record.id},owner)).status,200);
+ assert.equal((await req('state',undefined,member)).status,401);
+ assert.equal((await req('state',{type:'field',label:'F'},member)).status,401);
+ assert.equal((await req('state',undefined,owner)).status,200);
+ const gates=await admin.query('select count(*) AS raw from parts_orders.invites where digest=$1',[invite]);
+ assert.equal(gates.rows[0].raw,'0');
+ // Real touch-size UI backed by the same Postgres. Loopback relay substitutes the
+ // fixture HTTPS origin only for exact same-origin loopback requests.
+ server=createServer(async(q,s)=>{
+  const path=new URL(q.url,'http://localhost').pathname;
+  try{
+   if(path.startsWith('/api/')){
+    const headers=new Headers(q.headers);if(headers.get('origin')===base)headers.set('origin',origin);
+    const r=await api(new Request(origin+'/api/gateway?__r='+encodeURIComponent(path.slice(5)),{method:q.method,headers,body:q.method==='POST'?q:undefined,duplex:'half'}));
+    s.writeHead(r.status,Object.fromEntries(r.headers));s.end(Buffer.from(await r.arrayBuffer()));return;
+   }
+   if(!assets[path]){s.writeHead(404);s.end();return;}
+   const kind=path.endsWith('.mjs')?'text/javascript':path.endsWith('css')?'text/css':'text/html';
+   s.writeHead(200,{'content-type':kind+'; charset=utf-8'});s.end(await readFile(new URL('../public/'+assets[path],import.meta.url)));
+  }catch{if(!s.headersSent)s.writeHead(500);s.end();}
+ });
+ let base;
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch(process.env.PARTS_BROWSER_EXECUTABLE?{executablePath:process.env.PARTS_BROWSER_EXECUTABLE}:undefined);
+ const profile={viewport:{width:390,height:844},isMobile:true,hasTouch:true};
+ const a=await browser.newContext(profile);const p=await a.newPage();await p.goto(base);
+ await p.getByText('這是私有工作區。',{exact:false}).waitFor();assert.equal(await p.locator('#orders').textContent(),'');
+ await p.getByLabel('管理者通行碼').fill(own);await p.getByRole('button',{name:'管理者進入'}).click();
+ await p.getByRole('button',{name:'管理邀請'}).click();
+ await p.getByLabel('邀請對象備註').fill('測試同仁');
+ await p.getByRole('button',{name:'建立單次邀請'}).click();
+ await p.getByRole('button',{name:'複製邀請連結'}).waitFor();
+ const link=await p.getByLabel('新邀請連結').inputValue();
+ assert.match(link,/^https:\/\/parts-test\.invalid\/#invite=/);
+ const bc=await browser.newContext(profile);const bp=await bc.newPage();await bp.goto(base+new URL(link).hash);
+ await bp.locator('#orders').getByText('合成測試耗材',{exact:true}).waitFor();
+ assert.equal(new URL(bp.url()).hash,'');
+ assert.equal(await bp.getByRole('button',{name:'管理邀請'}).count(),0);
+ assert.equal(await bp.getByRole('button',{name:'自訂欄位',exact:true}).count(),0);
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ p.once('dialog',d=>d.accept());
+ await p.locator('.item-foot').filter({hasText:'測試同仁'}).getByRole('button',{name:'撤銷'}).click();
+ await p.getByText('測試同仁 · 已撤銷').waitFor();
+ await bp.reload();await bp.getByText('這是私有工作區。',{exact:false}).waitFor();
+ assert.equal(await bp.locator('#orders').textContent(),'');
+ console.log('Private hosted flow passed: real Postgres RLS/select, no anonymous state, strict cookie, only owner invites, one-use concurrency, CAS, browser add/redeem/revoke with two identities.');
+};
+try{await run();}
+catch(e){console.error('Private hosted acceptance failed:',e.message);process.exitCode=1;}
+finally{await browser?.close();if(server)await new Promise(r=>server.close(r));await pool?.end();await admin.end();}

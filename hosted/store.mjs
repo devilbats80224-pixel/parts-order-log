@@ -1,0 +1,83 @@
+import pg from 'pg';
+import {save} from '../public/model.mjs';
+export class AccessError extends Error{
+ constructor(status,message){super(message);this.status=status;}
+}
+const denied=()=>new AccessError(401,'請使用有效的邀請或管理通行碼。');
+const forbidden=()=>new AccessError(403,'這個操作只限管理者。');
+const conflict=()=>new AccessError(409,'資料已被更新，請重新載入再試。');
+export function connect(connectionString,tls=true){
+ if(!connectionString)throw Error('PARTS_STORE_NOT_CONFIGURED');
+ const url=new URL(connectionString);
+ if(!['postgres:','postgresql:'].includes(url.protocol)||!/^parts_orders_runtime(?:\.[A-Za-z0-9-]+)?$/.test(decodeURIComponent(url.username)))throw Error('PARTS_STORE_ROLE_REQUIRED');
+ // Only an app-owned role; options from the DSN must never disable TLS or inject runtime SQL.
+ if([...url.searchParams.keys()].some(k=>k!=='sslmode'))throw Error('PARTS_STORE_DSN_OPTIONS_UNSUPPORTED');
+ url.search='';
+ return new pg.Pool({connectionString:url.href,ssl:tls?{rejectUnauthorized:true}:undefined,max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000});
+}
+export function store(pool,owner){
+ const tx=async fn=>{
+  const c=await pool.connect();
+  try{
+   await c.query('BEGIN');await c.query("SET LOCAL statement_timeout='4500ms'");
+   const result=await fn(c);await c.query('COMMIT');return result;
+  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}
+ };
+ async function auth(c,digest,requireOwner=false){
+  const o=await c.query("SELECT role FROM parts_orders.sessions WHERE digest=$1 AND role='owner' AND owner_digest=$2 AND revoked_at IS NULL AND expires_at>now() FOR SHARE",[digest,owner]);
+  if(o.rowCount)return 'owner';
+  const m=await c.query(`SELECT s.role FROM parts_orders.sessions s JOIN parts_orders.invites i ON i.id=s.invite_id
+   WHERE s.digest=$1 AND s.role='member' AND s.revoked_at IS NULL AND s.expires_at>now()
+   AND i.revoked_at IS NULL FOR SHARE OF s,i`,[digest]);
+  if(!m.rowCount)throw denied();
+  if(requireOwner)throw forbidden();
+  return 'member';
+ }
+ const insertSession=(c,digest,role,inviteId,proof)=>c.query(`INSERT INTO parts_orders.sessions(digest,role,invite_id,owner_digest,expires_at)
+ VALUES ($1,$2,$3,$4,now()+CASE WHEN $2='owner' THEN interval '7 days' ELSE interval '90 days' END)`,[digest,role,inviteId,proof]);
+ return {
+  inspect:digest=>tx(c=>auth(c,digest)),
+  activateOwner:digest=>tx(c=>insertSession(c,digest,'owner',null,owner)),
+  acceptInvite:(inviteDigest,sessionDigest)=>tx(async c=>{
+   const r=await c.query('UPDATE parts_orders.invites SET used_at=now() WHERE digest=$1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now() RETURNING id',[inviteDigest]);
+   if(!r.rowCount)throw denied();
+   await insertSession(c,sessionDigest,'member',r.rows[0].id,null);
+  }),
+  logout:digest=>tx(async c=>{await c.query('UPDATE parts_orders.sessions SET revoked_at=now() WHERE digest=$1 AND revoked_at IS NULL',[digest]);}),
+  listInvites:digest=>tx(async c=>{
+   await auth(c,digest,true);
+   const r=await c.query('SELECT id,label,created_at,expires_at,used_at,revoked_at FROM parts_orders.invites ORDER BY created_at DESC LIMIT 200');
+   return r.rows;
+  }),
+  createInvite:(digest,v)=>tx(async c=>{
+   await auth(c,digest,true);
+   await c.query('SELECT pg_advisory_xact_lock(548107)');
+   const count=+(await c.query('SELECT count(*) AS n FROM parts_orders.invites WHERE revoked_at IS NULL AND (used_at IS NOT NULL OR expires_at>now())')).rows[0].n;
+   if(count>=100)throw new AccessError(422,'邀請數已達上限，請先撤銷不用的邀請。');
+   await c.query('INSERT INTO parts_orders.invites(id,digest,label) VALUES($1,$2,$3)',[v.id,v.digest,v.label]);
+  }),
+  revokeInvite:(digest,id)=>tx(async c=>{
+   await auth(c,digest,true);
+   const r=await c.query('UPDATE parts_orders.invites SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL',[id]);
+   if(!r.rowCount)throw new AccessError(404,'這個邀請不存在或已撤銷。');
+  }),
+  read:digest=>tx(async c=>{
+   await auth(c,digest);
+   return (await c.query('SELECT state FROM parts_orders.ledger WHERE id=1')).rows[0].state;
+  }),
+  write:(digest,a)=>tx(async c=>{
+   await auth(c,digest,a.type==='field'||a.type==='field-order');
+   const old=(await c.query('SELECT rev,state FROM parts_orders.ledger WHERE id=1 FOR UPDATE')).rows[0];
+   if(a.type==='part'&&a.id&&a.baseRevision!==old.rev)throw conflict();
+   let next;
+   try{next=save(old.state,a);}catch(e){
+    throw new AccessError(/^另一個人/.test(e.message)?409:422,e.message==='不支援這個操作。'?'不支援這個操作。':e.message);
+   }
+   const serialized=JSON.stringify(next);
+   if(Buffer.byteLength(serialized)>4000000)throw new AccessError(413,'訂單資料已達本版容量上限，請聯絡管理者。');
+   const result=await c.query('UPDATE parts_orders.ledger SET rev=$1,state=$2::jsonb WHERE id=1 AND rev=$3',[next.revision,serialized,old.rev]);
+   if(result.rowCount!==1)throw conflict();
+   return next;
+  })
+ };
+}
