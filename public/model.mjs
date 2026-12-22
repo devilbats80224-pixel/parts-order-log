@@ -314,14 +314,41 @@ function catalogPathOf(list,id){
  return path;
 }
 export const catalogPath=(s,id)=>catalogPathOf(catalogClasses(s),id);
+export function splitMachineNames(value){
+ const parts=String(value??'').split(/[,，、;；+＋\r\n]+|\s+[/／]\s+/u).map(x=>x.trim()).filter(Boolean);
+ const names=parts.flatMap(x=>{
+  const words=x.split(/\s+/u);
+  return words.length>1&&words.every(v=>/^[A-Z0-9_.-]+$/i.test(v)&&/\d/.test(v))?words:[x];
+ });
+ return [...new Map(names.map(v=>[labelKey(v),v])).values()];
+}
+export const purchaseDefaultMachine=part=>splitMachineNames(part?.machine)[0]??'';
 export function catalogPathsForPart(s,part){
  if(Array.isArray(part.classIds))return part.classIds.map(id=>catalogPath(s,id)).filter(path=>path.length);
- const nodes=catalogClasses(s), modelName=labelKey(part.machineModel), machineName=labelKey(part.machine);
+ const nodes=catalogClasses(s), modelName=labelKey(part.machineModel);
  const roots=modelName?nodes.filter(x=>x.kind==='model'&&labelKey(x.label)===modelName):[];
  if(modelName&&roots.length!==1)return [];
- const tools=machineName?nodes.filter(x=>x.kind==='machine'&&labelKey(x.label)===machineName&&(!modelName||x.parentId===roots[0].id)):[];
- if(tools.length===1)return [catalogPath(s,tools[0].id)];
+ const paths=splitMachineNames(part.machine).flatMap(name=>{
+  const tools=nodes.filter(x=>x.kind==='machine'&&labelKey(x.label)===labelKey(name)&&(!modelName||x.parentId===roots[0].id));
+  return tools.length===1?[catalogPath(s,tools[0].id)]:[];
+ });
+ if(paths.length)return paths;
  return roots.length?[[roots[0]]]:[];
+}
+export function catalogMachineCandidates(s,modelId){
+ const nodes=catalogClasses(s),model=nodes.find(n=>n.id===modelId&&n.kind==='model');if(!model)return [];
+ const known=new Map(nodes.filter(n=>n.kind==='machine'&&n.parentId===modelId).map(n=>[labelKey(n.label),{label:n.label,id:n.id}]));
+ for(const part of activeParts(s)){
+  const paths=catalogPathsForPart(s,part);
+  if(part.machineModel&&labelKey(part.machineModel)!==labelKey(model.label))continue;
+  if(paths.length&&!paths.some(p=>p[0].id===modelId))continue;
+  for(const label of splitMachineNames(part.machine))if(!known.has(labelKey(label)))known.set(labelKey(label),{label,id:''});
+ }
+ return [...known.values()];
+}
+export function catalogMachineLabels(s,part){
+ const linked=catalogPathsForPart(s,part).map(path=>path.find(n=>n.kind==='machine')?.label).filter(Boolean);
+ return [...new Set(linked.length?linked:splitMachineNames(part.machine))];
 }
 export function catalogModelLabels(s,part){
  return [...new Set(catalogPathsForPart(s,part).map(path=>path[0]?.label).filter(Boolean))];
@@ -406,7 +433,7 @@ function editCatalogLinks(s,a){
  if(Object.hasOwn(a,'machineNames')){
   if(typeof a.machineNames!=='string'||a.machineNames.length>2000||!list.some(n=>n.id===a.modelId&&n.kind==='model'))
    throw Error('請先選機型，再輸入機台名稱。');
-  const names=a.machineNames.split(/[,，、;；\r\n]+/).filter(x=>x.trim());
+  const names=splitMachineNames(a.machineNames);
   if(names.length>25)throw Error('每次最多輸入 25 台機台。');
   for(const value of names){
    const label=categoryLabel(value);
@@ -419,8 +446,9 @@ function editCatalogLinks(s,a){
   }
  }
  const classIds=linkIds(list,[...(a.mode==='add'?(part.classIds??[]):[]),...chosen]);
+ const compatibilityNote=a.compatibilityNote===undefined?part.compatibilityNote:textFor(a.compatibilityNote,500);
  s.catalogClasses=list;
- s.parts=s.parts.map(x=>x.id===part.id?{...x,classIds}:x);
+ s.parts=s.parts.map(x=>x.id===part.id?{...x,classIds,...(compatibilityNote===undefined?{}:{compatibilityNote})}:x);
 }
 
 export function save(s,a){
@@ -438,6 +466,7 @@ export function save(s,a){
    stockValid(s,p);
    const old=s.parts.find(x=>x.id===p.id);
    if(old?.classIds)p.classIds=[...old.classIds];
+   if(old?.compatibilityNote!==undefined)p.compatibilityNote=old.compatibilityNote;
    p.machineModel=a.machineModel===undefined?(old?.machineModel??''):textFor(a.machineModel);
    if(Object.hasOwn(a,'classId')&&a.classId)p.classIds=linkIds(catalogClasses(s),[...(p.classIds??[]),a.classId]);
    if(a.custom!=null||old?.custom!=null)p.custom={...archivedValues(s,old,'parts'),...custom(s,{...old?.custom,...a.custom},'parts')};
@@ -496,7 +525,7 @@ export function save(s,a){
     if(Object.hasOwn(v,'offerRevision')&&(v.offerRevision?.cents!==p.cents||v.offerRevision?.machine!==p.machine||v.offerRevision?.vendor!==p.vendor||v.offerRevision?.internal!==p.internal||v.offerRevision?.name!==p.name))
       throw Error('另一個人已更新這筆供應料件，請重新載入並確認價格。');
     const qty=qtyFor(v.qty);
-    return {id:id(),batchId,batchOpenedAt,batchNote,version:1,createdAt:now,updatedAt:now,partId:p.id,machineModel:v.machineModel===undefined?'':textFor(v.machineModel),machine:str(v.machine)||p.machine,
+    return {id:id(),batchId,batchOpenedAt,batchNote,version:1,createdAt:now,updatedAt:now,partId:p.id,machineModel:v.machineModel===undefined?'':textFor(v.machineModel),machine:str(v.machine)||purchaseDefaultMachine(p),
       name:p.name,vendor:p.vendor,internal:p.internal,qty,unitCents:p.cents,totalCents:totalFor(qty,p.cents),...details(s,v)};
    });
    setOrders(s,[...rows.reverse(),...s.orders]);
