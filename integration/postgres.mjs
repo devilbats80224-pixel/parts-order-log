@@ -41,6 +41,10 @@ const run=async()=>{
  assert.equal((await req('enter',{mode:'owner',code:randomBytes(32).toString('base64url')})).status,401);
  const res=await req('enter',{mode:'owner',code:own});
  assert.equal(res.status,200);assert.match(res.headers.get('set-cookie'),/^__Host-parts_session=.+; Path=\/; HttpOnly; Secure; SameSite=Strict/);
+ assert.equal(res.headers.get('cache-control'),'no-store');
+ const deniedState=await req('state');
+ assert.equal(deniedState.status,401);
+ assert.equal(deniedState.headers.get('cache-control'),'no-store');
  const owner=res.headers.get('set-cookie').split(';')[0];
  const i=await req('invite',{label:'測試值班'},owner),invite=new URL((await i.json()).url).hash.slice(8);
  assert.equal(i.status,201);assert.equal(invite.length,43);
