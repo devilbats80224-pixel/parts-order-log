@@ -236,6 +236,10 @@ function startMachineCell(td,button,row,col,baseRevision){
    .map(g=>catalogOption(g.key,g.label,g.key===defaultKey)).join('');
   flows.innerHTML=groups.map((g,i)=>{
    const chosen=selectedFor(g);
+   if(g.available.length===1&&chosen?.length===1){
+    const only=g.available[0];
+    return '<p class="hint">'+esc(only.path)+(only.priorIds.length?'（保留原有關聯）':'')+'</p>';
+   }
    if(g.available.length){
     const rows=g.available.map(opt=>'<label class="check"><input type="checkbox" data-machine-select="'+i+'" value="'+esc(opt.id)+'" '+
      (chosen?.includes(opt.id)?'checked':'')+'>'+esc(opt.path)+(opt.priorIds.length?'（保留原有機台／模組關聯）':'')+'</label>').join('');

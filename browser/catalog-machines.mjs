@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
 import {app} from '../server.mjs';
+import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
 const server=app(':memory:');
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
@@ -33,8 +36,26 @@ try{
  browser=await webkit.launch();
  const touch=await browser.newPage({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
  touch.setDefaultTimeout(8000);
+ const oldAssets=process.env.PARTS_VERIFY_OLD_CATALOG_ASSETS;
+ if(oldAssets){
+  // This deliberate red demonstration uses the byte-pinned published #17
+  // app and data model, not a stub and not production records.
+  const assets={'app.mjs':'e11f57795f757bb2b6ce9d9fc209ea2e50c9eca015a1f10b3a74d496109ebe22',
+   'model.mjs':'5393206455b8c4fe35a3f12b96930db1ee865593ae50058a47e400093d843886'};
+  for(const [file,pin] of Object.entries(assets)){
+   const body=await readFile(join(oldAssets,file));
+   assert.equal(createHash('sha256').update(body).digest('hex'),pin);
+   await touch.route('**/'+file,route=>route.fulfill({body,contentType:'text/javascript'}));
+  }
+ }
  await open(touch);
  assert.equal(await edit(touch).textContent(),'FIX1、FIX2');
+ if(oldAssets){
+  await edit(touch).tap();
+  assert.equal(await row(touch).locator('input[name="value"]').inputValue(),'FIX2');
+  assert.equal(await input(touch).count(),0);
+  console.log('Exact published #17 red: cell displayed FIX1、FIX2; editor exposed only FIX2.');
+ }else{
  await edit(touch).tap();
  assert.equal(await input(touch).inputValue(),'FIX1、FIX2','iPhone editor must show the entire displayed list, never only default FIX2');
  await input(touch).fill('FIX2 NEW4、NEW5,NEW6\nNEW6 AMB3');
@@ -90,5 +111,6 @@ try{
  assert.deepEqual(last.orders,initial.orders);
  assert.equal(cleared.name,revised.name);assert.equal(cleared.cents,revised.cents);
  console.log('Catalog machine inline: iPhone-style WebKit and desktop Chromium verified list parity, model choices, modules/defaults, scoped search and deliberate clearing.');
+ }
 }catch(e){console.error('Catalog machine inline failed: '+e.message);process.exitCode=1;}
 finally{await browser?.close();await new Promise(r=>server.close(r));}
