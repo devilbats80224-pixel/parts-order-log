@@ -89,8 +89,12 @@ const run=async()=>{
  const edits=await Promise.all([req('state',{...order,type:'edit',po:'PO-CONCURRENT-A'},owner),req('state',{...order,type:'edit',po:'PO-CONCURRENT-B'},member)]);
  assert.deepEqual(edits.map(x=>x.status).sort(),[200,409]);
  const edited=(await (await req('state',undefined,owner)).json()).orders.find(o=>o.id===order.id);
- const imported={type:'material-import',rows:[{id:edited.id,version:edited.version,part:'DEMO-PRIVATE-A',updates:{mr:'MR-SYNTHETIC'}}]};
+ const imported={type:'material-import',batchId:edited.batchId,rows:[{id:edited.id,version:edited.version,part:'DEMO-PRIVATE-A',updates:{mr:'MR-SYNTHETIC'}}]};
  assert.equal((await req('state',imported)).status,401);
+ const wrong={...imported,batchId:altOrder.batchId};
+ assert.equal((await req('state',wrong,member)).status,422);
+ assert.equal((await (await req('state',undefined,member)).json()).orders.find(o=>o.id===order.id).mr,'');
+
  const applied=await req('state',imported,member);
  assert.equal(applied.status,200);assert.equal((await applied.json()).orders.find(o=>o.id===order.id).mr,'MR-SYNTHETIC');
  assert.equal((await req('state',imported,member)).status,409);

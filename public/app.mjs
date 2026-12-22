@@ -1,6 +1,7 @@
-import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,visibleLayout,hiddenColumns} from './model.mjs';
+import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderBatchReference,formatOpenedAt,filterOrderBatches,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 let state,draft=null,busy=false;
+const batchFold=new Map();
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const fmt=n=>Number(n/100).toLocaleString('zh-TW',{maximumFractionDigits:2,minimumFractionDigits:2});
@@ -39,7 +40,7 @@ function rowCells(row,scope,columns){
   '<button type="button" class="grid-cell" data-cell="'+esc(c.id)+'" aria-label="編輯 '+esc(c.label)+'">'+
    esc(textCell(row,scope,c.id)||'—')+'</button>')+'</td>').join('');
 }
-function table(rows,scope){
+function table(rows,scope,{groups=[],filtering=false}={}){
  const order=scope==='orders',columns=columnSet(scope),title=order?'料件訂單清單':'料號庫清單';
  const header=columns.map(c=>'<th scope="col" data-column-head="'+esc(c.id)+'"><span class="header-name">'+esc(c.label)+'</span>'+
   (owner()?'<button type="button" class="col-handle" data-handle="'+esc(c.id)+'" aria-label="拖曳 '+esc(c.label)+'" title="按住拖曳；鍵盤用左右鍵">⠿</button>'+
@@ -49,17 +50,20 @@ function table(rows,scope){
   (order?'<small class="hint" data-order-reference>'+esc(orderReference(row))+'</small> ':
    '<button type="button" class="primary" data-use="'+esc(row.id)+'">帶入訂單</button> ')+
   (owner()?'<button type="button" class="grid-remove" data-remove-record="'+esc(row.id)+'" aria-label="移除 '+esc(row.name)+'">移除</button>':'')+'</td></tr>';
- const shown=new Set(rows.map(r=>r.id));
- const body=order?orderBatches(state).map((g,i)=>{
-  const visible=g.rows.filter(r=>shown.has(r.id));if(!visible.length)return '';
-  return '<tbody data-batch-id="'+esc(g.id)+'">'+visible.map(row).join('')+
+ const body=order?groups.map((g,i)=>{
+  const visible=g.visibleRows;
+  const folded=batchFold.get(g.id)??(!filtering&&groups.length>10&&i>=3);
+  return '<tbody data-batch-id="'+esc(g.id)+'" data-batch-folded="'+folded+'">'+(folded?'':visible.map(row).join(''))+
    '<tr class="saved-batch"><td colspan="'+(columns.length+1)+'"><span class="saved-batch-content">'+
+   '<button type="button" data-batch-toggle="'+esc(g.id)+'" aria-expanded="'+(!folded)+'">'+(folded?'展開':'收合')+'</button> '+
+   '<strong data-batch-reference>'+esc(orderBatchReference(g.id))+'</strong> <span data-batch-opened>開單時間（台北）：'+esc(formatOpenedAt(g.openedAt))+'</span> '+
    '<strong>本批合計：NT$ '+fmt(g.totalCents)+'</strong> <span class="hint">共 '+g.rows.length+' 筆'+(visible.length!==g.rows.length?'（包含篩選未顯示列）':'')+'</span>'+
+   '<button type="button" data-batch-import="'+esc(g.id)+'">匯入此批 Excel</button> '+
    '<button type="button" data-batch-add="'+esc(g.id)+'" aria-label="第 '+(i+1)+' 批新增一列">＋ 新增一列</button></span></td></tr></tbody>';
  }).join(''):'<tbody>'+rows.map(row).join('')+'</tbody>';
  return '<div class="table-wrap" role="region" aria-label="'+title+'（可水平捲動）" tabindex="0"><table aria-label="'+title+'"><thead><tr>'+
  header+'<th scope="col">操作</th></tr></thead>'+body+
- (!rows.length?'<tbody><tr><td colspan="'+(columns.length+1)+'">沒有符合的資料。</td></tr></tbody>':'')+'</table></div>';
+ (!(order?groups.length:rows.length)?'<tbody><tr><td colspan="'+(columns.length+1)+'">沒有符合的資料。</td></tr></tbody>':'')+'</table></div>';
 }
 function focusHeader(scope,id){
  const handle=[...$(scope).querySelectorAll('[data-handle]')].find(e=>e.dataset.handle===id);
@@ -208,9 +212,9 @@ function tab(id){for(const b of document.querySelectorAll('[data-tab]'))b.setAtt
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function matching(x,q){return !q||x.join(' ').toUpperCase().includes(q.trim().toUpperCase());}
-function renderTable(rows,scope){
+function renderTable(rows,scope,view){
  const holder=$(scope),before=holder.querySelector('.table-wrap')?.scrollLeft??0;
- holder.innerHTML=table(rows,scope);
+ holder.innerHTML=table(rows,scope,view);
  holder.querySelector('.table-wrap').scrollLeft=before;bindHeader(scope);
 }
 function render(){
@@ -224,8 +228,9 @@ function render(){
   entry.names.add(label(k));entry.parts.add(p);codes.set(key,entry);
  }
  $('part-list').innerHTML=[...codes.values()].map(x=>'<option value="'+esc(x.code)+'">'+esc([...x.names].join('／')+'：'+(x.parts.size===1?[...x.parts][0].name:x.parts.size+' 筆可選料件'))+'</option>').join('');
- const os=state.orders.filter(o=>matching([o.name,o.machine,o.vendor,o.internal,o.mr,o.po,orderReference(o),...Object.values(o.custom??{})],$('search').value)&&($('filter').value==='all'||o.received===($('filter').value==='received')));
- renderTable(os,'orders');
+ const from=$('order-from').value,to=$('order-to').value,query=$('search').value,arrival=$('filter').value;
+ $('order-filter-error').hidden=!(from&&to&&from>to);
+ renderTable([],'orders',{groups:filterOrderBatches(state,{from,to,query,arrival}),filtering:!!(from||to||query.trim()||arrival!=='all')});
  const ps=state.parts.filter(p=>matching([p.name,p.machine,p.vendor,p.internal,...Object.values(p.custom??{})],$('part-search').value));
  renderTable(ps,'parts');
 }
@@ -352,17 +357,26 @@ $('field-button').onclick=()=>state&&gridOptions('orders','add');
 $('part-field-button').onclick=()=>state&&gridOptions('parts','add');
 $('orders-restore').onclick=()=>state&&gridOptions('orders','restore');
 $('parts-restore').onclick=()=>state&&gridOptions('parts','restore');
-$('material-import-button').onclick=async()=>{
+const openMaterial=async(batchId='')=>{
  if(!state||busy)return;
- try{const {materialSheet}=await import('./material-ui.mjs');await refresh();materialSheet({state,open,close,fail,msg,mutate,editor:$('editor'),esc});}
+ try{const {materialSheet}=await import('./material-ui.mjs');await refresh();if(batchId&&!orderBatches(state).some(g=>g.id===batchId))return msg('找不到要匯入的訂單批次。',true);materialSheet({state,open,close,fail,msg,mutate,editor:$('editor'),esc,batchId});}
  catch(e){msg(e.message,true);}
 };
+
+$('material-import-button').onclick=()=>openMaterial();
 
 for(const scope of ['orders','parts']){
  $(scope).onclick=e=>{
   const b=e.target.closest('button');if(!b||busy)return;
   if(b.dataset.cell){startCell(scope,b);return;}
   if(b.dataset.colEdit){gridOptions(scope,'edit',b.dataset.colEdit);return;}
+  if(b.dataset.batchToggle){
+   const id=b.dataset.batchToggle;
+   batchFold.set(id,b.getAttribute('aria-expanded')==='true');render();
+   [...$('orders').querySelectorAll('[data-batch-toggle]')].find(x=>x.dataset.batchToggle===id)?.focus({preventScroll:true});
+   return;
+  }
+  if(b.dataset.batchImport){openMaterial(b.dataset.batchImport);return;}
   if(b.dataset.batchAdd){begin(undefined,b.dataset.batchAdd);return;}
   if(b.dataset.use){begin(activeParts(state).find(x=>x.id===b.dataset.use));return;}
   if(b.dataset.removeRecord&&owner()){
@@ -377,5 +391,6 @@ $('orders').onchange=e=>{
  const row=activeOrders(state).find(o=>o.id===id);if(!row)return;
  mutate({type:'edit-row',id,version:row.version,patch:{received:e.target.checked}},()=>msg('到料狀態已更新。'));
 };
-for(const k of ['search','part-search','filter'])$(k).oninput=()=>state&&render();
+for(const k of ['search','order-from','order-to','filter'])$(k).oninput=()=>{batchFold.clear();if(state)render();};
+$('part-search').oninput=()=>state&&render();
 sharingGate().then(allowed=>{if(allowed)return refresh();}).catch(e=>msg(e.message,true));

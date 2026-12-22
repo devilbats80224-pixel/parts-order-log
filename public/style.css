@@ -38,5 +38,5 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .inline-draft input[name=key]{min-width:160px}.inline-draft input[name=qty]{min-width:85px}.inline-draft select{min-width:210px}
 .inline-draft .match{margin:0 0 2px}.inline-draft .matched-codes{flex-direction:column}.inline-draft details .form-grid{min-width:210px;grid-template-columns:1fr}
 .inline-draft td,.inline-draft th{vertical-align:top}.inline-draft .table-wrap{margin:0}.catalog-entry{display:flex;gap:8px;padding:7px;width:max-content;min-width:100%}.catalog-entry label{min-width:128px}
-.saved-batch{background:#e7eee1!important}.saved-batch-content{position:sticky;left:9px;display:inline-flex;gap:7px;align-items:center;padding:3px 0}
+.saved-batch{background:#e7eee1!important}.saved-batch-content{position:sticky;left:9px;display:inline-flex;gap:7px;align-items:center;padding:3px 0;flex-wrap:wrap;max-width:min(100%,calc(100vw - 48px));white-space:normal}
 #draft-error{color:#8a1c16;background:#ffe7e2;padding:6px 8px;border-radius:5px}

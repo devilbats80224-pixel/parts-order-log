@@ -1,6 +1,6 @@
 import pg from 'pg';
 import {X509Certificate} from 'node:crypto';
-import {save} from '../public/model.mjs';
+import {save,orderBatches,orderGroupId} from '../public/model.mjs';
 export class AccessError extends Error{
  constructor(status,message){super(message);this.status=status;}
 }
@@ -25,6 +25,9 @@ const structural=new Set(['field','field-order','column-layout','field-remove','
 function memberView(state,role){
  if(role==='owner')return state;
  const {removedOrders,removedParts,removedFields,...visible}=state;
+ // Show the same opening timestamp to members, without disclosing removed rows.
+ const opened=new Map(orderBatches(state).map(g=>[g.id,g.openedAt]));
+ visible.orders=visible.orders.map(o=>({...o,batchOpenedAt:opened.get(orderGroupId(o))??null}));
  for(const scope of ['orders','parts']){
   const removed=new Set((removedFields?.[scope]??[]).map(x=>x.field.id));
   if(removed.size)visible[scope]=visible[scope].map(record=>record.custom?{...record,custom:Object.fromEntries(Object.entries(record.custom).filter(([key])=>!removed.has(key)))}:record);
