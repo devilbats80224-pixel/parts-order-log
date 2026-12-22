@@ -74,7 +74,7 @@ export function catalogImportSheet({state,editor,open,close,fail,msg,mutate,esc}
     candidates.map(x=>opt(x.id,'更新 '+optionLabel(x),r.choice)).join('');
   };
   const categoryOptions=catalogClasses(state).filter(x=>x.kind!=='model').map(x=>({id:x.id,name:catalogPath(state,x.id).map(c=>c.label).join(' › ')}));
-  host().innerHTML='<p class="hint">未填的欄位不會改原值。相同台積料號可有不同廠商料號；需要更新時請逐筆選對供應料件。原訂單不會跟著改。</p>'+
+  host().innerHTML='<p class="hint">新料件至少一種料號就能建立，沒填的欄位會留白。更新時空白不會蓋掉原值。相同台積料號可有不同廠商料號；需要更新時請逐筆選對供應料件。原訂單不會跟著改。</p>'+
    '<p id="catalog-import-count" role="status"></p>'+
    review.map((r,i)=>{
     const shown=Object.entries(r.values).filter(([k])=>['name','vendor','internal'].includes(k)).map(([,v])=>v).join('｜')||'還未填料號';
@@ -99,7 +99,7 @@ export function catalogImportSheet({state,editor,open,close,fail,msg,mutate,esc}
    const current=plan.candidates.find(p=>p.id===r.choice);
    const differs=current?Object.entries(plan.payload?.values??{}).flatMap(([k,v])=>{
     const f=defs.find(x=>x.id===k);if(!f)return [];
-    if(k==='price')return money(v)===current.cents?[]:[f.label+'：'+(current.cents/100).toFixed(2)+' → '+(money(v)/100).toFixed(2)];
+    if(k==='price')return money(v)===current.cents?[]:[f.label+'：'+(Number.isSafeInteger(current.cents)?(current.cents/100).toFixed(2):'空白')+' → '+(money(v)/100).toFixed(2)];
     if(k==='machine'){
      const old=catalogMachineLabels(state,current),existing=new Set(old.map(x=>x.trim().normalize('NFKC').toUpperCase().replace(/\s+/g,'')));
      const added=catalogWorkbookList(v).filter(x=>!existing.has(x.trim().normalize('NFKC').toUpperCase().replace(/\s+/g,'')));

@@ -81,9 +81,6 @@ export function proposeCatalogRow(s,r,defs){
  if(r.invalid.some(k=>!v[k]))return {action,error:'工作表有公式或不明格式；請填可讀的值。',candidates,path};
  if(!v.vendor&&!v.internal)return {action,error:'至少需要一種料號。',candidates,path};
  if(action==='pending')return {action,error:candidates.length?'請明確選要更新的料件，或確認新增。':'請選擇新增料件。',candidates,path};
- if(action==='add'&&!v.name)return {action,error:'新增時請填品名。',candidates,path};
- if(action==='add'&&!v.machine)return {action,error:'新增時請填至少一台機台。',candidates,path};
- if(action==='add'&&!v.price)return {action,error:'新增時請填單價；未知不要填成 0。',candidates,path};
  try{if(v.price)money(v.price);}catch(e){return {action,error:e.message,candidates,path};}
  if(action==='add'&&candidates.length&&!v.vendor)return {action,error:'台積料號已有供應料件。要新增不同供應商，請填廠商料號；不會把現有供應料件合併。',candidates,path};
  if(v.vendor&&action==='add'&&candidates.some(p=>p.vendor&&key(p.vendor)===key(v.vendor)))

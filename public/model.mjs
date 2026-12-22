@@ -191,8 +191,11 @@ function archivedValues(s,o,scope='orders'){
  const ids=(s.removedFields?.[scope]??[]).map(entry=>entry.field.id);
  return Object.fromEntries(ids.filter(k=>Object.hasOwn(o?.custom??{},k)).map(k=>[k,o.custom[k]]));
 }
-function stockValid(s,p){
- if(!p.name||(!p.machine&&!Array.isArray(p.inlineMachines))||(!p.vendor&&!p.internal))throw Error('請填品名、機台及至少一種料號。');
+export const catalogUnitCents=p=>Number.isSafeInteger(p?.cents)&&p.cents>=0?p.cents:null;
+const catalogIncomplete=p=>!p.name||(!p.machine&&!Array.isArray(p.inlineMachines))||catalogUnitCents(p)===null;
+function stockValid(s,p,{allowPartial=false}={}){
+ if(!p.vendor&&!p.internal)throw Error(allowPartial?'請填至少一種料號。':'請填品名、機台及至少一種料號。');
+ if(!allowPartial&&catalogIncomplete(p))throw Error('請填品名、機台及至少一種料號。');
  if(p.vendor&&s.parts.some(x=>x.id!==p.id&&x.vendor&&norm(x.vendor)===norm(p.vendor)))
    throw Error('廠商料號重複，請編輯既有料件。');
  if(!p.vendor&&s.parts.some(x=>x.id!==p.id&&!x.vendor&&norm(x.internal)===norm(p.internal)))
@@ -231,7 +234,7 @@ function editCatalogRow(s,a){
   else if(k==='custom')next.custom=customPatch(s,old.custom,v,'parts');
   else next[k]=textFor(v);
  }
- stockValid(s,next);
+ stockValid(s,next,{allowPartial:catalogIncomplete(old)});
  s.parts=s.parts.map(p=>p.id===next.id?next:p);
 }
 function trashRow(s,a){
@@ -483,7 +486,7 @@ function editCatalogMachines(s,a){
  const priorDefault=purchaseDefaultMachine(part);
  const next={...part,classIds:linkIds(list,links),inlineMachines:unlinked,
   machine:defaultKey&&defaultKey===labelKey(priorDefault)?priorDefault:(groups.find(g=>g.key===defaultKey)?.label??'')};
- stockValid(s,next);
+ stockValid(s,next,{allowPartial:catalogIncomplete(part)});
  s.catalogClasses=list;
  s.parts=s.parts.map(row=>row.id===next.id?next:row);
 }
@@ -685,9 +688,9 @@ function importCatalog(s,a){
    if(current)seen.add(current.id);
    const p={...current,id:current?.id??id()};
    for(const k of ['machineModel','name','vendor','internal','compatibilityNote'])if(Object.hasOwn(scalar,k))p[k]=scalar[k];
-   p.vendor??='';p.internal??='';p.machineModel??='';
+   p.vendor??='';p.internal??='';p.machineModel??='';p.name??='';p.machine??='';
    if(scalar.price!==undefined)p.cents=money(scalar.price);
-   if(!Number.isSafeInteger(p.cents))throw Error('新增料件要先填單價。');
+   else p.cents=catalogUnitCents(p);
    if(Object.keys(custom).length)p.custom=customPatch(next,p.custom,custom,'parts');
    if(row.classIds!==undefined&&row.classPaths!==undefined)throw Error('分類只能選一種帶入方式。');
    let selected=[];
@@ -718,8 +721,7 @@ function importCatalog(s,a){
     p.inlineMachines=all.filter(x=>!linkedKeys.has(labelKey(x)));
     p.machine=current?.machine||imported[0]||all[0];
    }
-   if(!p.machine&&!p.inlineMachines)throw Error('新增料件要先填機台。');
-   stockValid(next,p);
+   stockValid(next,p,{allowPartial:true});
    next.parts=current?next.parts.map(x=>x.id===p.id?p:x):[...next.parts,p];
   }catch(e){throw Error('第 '+(Number.isSafeInteger(row?.line)?row.line:'?')+' 列：'+e.message);}
  }
@@ -811,8 +813,15 @@ export function save(s,a){
       throw Error('另一個人已更新這筆供應料件，請重新載入並確認價格。');
     const qty=qtyFor(v.qty), machine=str(v.machine)||purchaseDefaultMachine(p);
     if(!machine)throw Error('這筆料件未設定預設機台，請填這張訂單的機台。');
+    const name=p.name||(typeof v.orderName==='string'?textFor(v.orderName):'');
+    if(!name)throw Error('料號庫還沒有品名，請填這張訂單的品名。');
+    let unitCents=catalogUnitCents(p);
+    if(unitCents===null){
+     if(v.orderPrice===undefined||v.orderPrice===null||String(v.orderPrice).trim()==='')throw Error('料號庫還沒有單價，請填這張訂單的實際單價。');
+     unitCents=priceFor(v.orderPrice);
+    }
     return {id:id(),batchId,batchOpenedAt,batchNote,version:1,createdAt:now,updatedAt:now,partId:p.id,machineModel:v.machineModel===undefined?'':textFor(v.machineModel),machine,
-      name:p.name,vendor:p.vendor,internal:p.internal,qty,unitCents:p.cents,totalCents:totalFor(qty,p.cents),...details(s,v)};
+      name,vendor:p.vendor,internal:p.internal,qty,unitCents,totalCents:totalFor(qty,unitCents),...details(s,v)};
    });
    setOrders(s,[...rows.reverse(),...s.orders]);
  }else if(a.type==='material-import'){

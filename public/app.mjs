@@ -1,4 +1,4 @@
-import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineInput,catalogMachineEditPlan,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
+import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogUnitCents,money,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineInput,catalogMachineEditPlan,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 import {mountReleaseClient} from './release-client.mjs';
 const webRelease=mountReleaseClient();
@@ -28,7 +28,7 @@ const owner=()=>['owner','local'].includes(document.documentElement.dataset.part
 const getRows=scope=>scope==='parts'?activeParts(state):activeOrders(state);
 const columnSet=scope=>visibleLayout(state,scope);
 function readCell(row,scope,id){
- if(id==='unitCents')return (scope==='orders'?row.unitCents:row.cents)/100;
+ if(id==='unitCents'){const cents=scope==='orders'?row.unitCents:catalogUnitCents(row);return cents===null?null:cents/100;}
  if(['machineModel','machine','name','vendor','internal','qty','mr','po','eta','received','totalCents'].includes(id))return row[id];
  return row.custom?.[id];
 }
@@ -36,7 +36,7 @@ function textCell(row,scope,id){
  const v=readCell(row,scope,id);
  if(scope==='parts'&&id==='machineModel')return catalogModelLabels(state,row).join('／')||v||'—';
  if(scope==='parts'&&id==='machine')return catalogMachineLabels(state,row).join('、')||'—';
- if(id==='unitCents')return 'NT$ '+fmt(v*100);
+ if(id==='unitCents')return v===null?'—':'NT$ '+fmt(v*100);
  if(id==='totalCents')return 'NT$ '+fmt(v);
  return v??(id==='eta'?'未確認':'—');
 }
@@ -484,7 +484,7 @@ function linkExisting(classId){
   const hits=catalogOffers(state,prompt.value);
   out.innerHTML=hits.length?hits.map(p=>{
    const linked=p.classIds?.includes(classId);
-   const note=[p.vendor&&'廠商料號 '+p.vendor,p.internal&&'台積料號 '+p.internal,p.name,p.machine,'NT$ '+fmt(p.cents)].filter(Boolean).join('｜');
+   const note=[p.vendor&&'廠商料號 '+p.vendor,p.internal&&'台積料號 '+p.internal,p.name,p.machine,(catalogUnitCents(p)===null?'未填單價':'NT$ '+fmt(p.cents))].filter(Boolean).join('｜');
    return '<button type="button" class="catalog-offer" data-reuse="'+esc(p.id)+'" '+(linked?'disabled':'')+'>'+esc(note)+(linked?'（已關聯）':'')+'</button>';
   }).join(''):'<p class="hint">'+(prompt.value.trim().length<2?'請至少輸入兩個字或數字。':'沒有找到相符料件，可用「新增料件」。')+'</p>';
  };
@@ -597,7 +597,7 @@ function addPartRow(){
  host.querySelector('form').onsubmit=e=>{e.preventDefault();mutate({type:'part',...values(e.target,'parts'),...(chosen?{classId:chosen}:{})},()=>{close();msg('料件已儲存。');});};
  host.querySelector('input')?.focus();
 }
-const blank=(p)=>({machineModel:'',key:p?.vendor||p?.internal||'',offerId:p?.id||'',machine:purchaseDefaultMachine(p),qty:'1',custom:{},eta:'',mr:'',po:''});
+const blank=(p)=>({machineModel:p?.machineModel??'',key:p?.vendor||p?.internal||'',offerId:p?.id||'',machine:purchaseDefaultMachine(p),orderName:'',orderPrice:'',qty:'1',custom:{},eta:'',mr:'',po:''});
 let draftBatch,draftNote='';
 function begin(p,batchId){
  tab('orders');
@@ -610,7 +610,16 @@ function endDraft(){
 function selectedOffer(r,offers=lookupOffers(state,r.key)){
  return offers.length===1?offers[0]:offers.find(o=>o.id===r.offerId);
 }
-function sum(r,p=selectedOffer(r)){const n=Number(r.qty),c=p?.cents*n;return p&&/^\d{1,6}$/.test(r.qty)&&n>0&&Number.isSafeInteger(c)&&c<=1e14?c:0;}
+function selectedCents(r,p){
+ const cents=catalogUnitCents(p);
+ if(cents!==null)return cents;
+ if(!p||!r.orderPrice.trim())return null;
+ try{return money(r.orderPrice);}catch{return null;}
+}
+function sum(r,p=selectedOffer(r)){
+ const unit=selectedCents(r,p),qty=Number(r.qty),c=unit===null?null:qty*unit;
+ return p&&/^\d{1,6}$/.test(r.qty)&&qty>0&&Number.isSafeInteger(c)&&c<=1e14?c:null;
+}
 function linePreview(i){
  const r=draft[i], offers=lookupOffers(state,r.key),p=selectedOffer(r,offers),fs=$('orders-draft').querySelector('[data-row="'+i+'"]');
  const box=fs.querySelector('.offer-picker'), option=box.querySelector('select');
@@ -620,19 +629,23 @@ function linePreview(i){
   const signature=suggestions.map(o=>o.id).join(',');
   if(option.dataset.options!==signature){
    option.replaceChildren(new Option('請選擇，不會自動下單',''));
-   for(const o of suggestions)option.append(new Option([label('vendor')+' '+(o.vendor||'未填'),label('internal')+' '+(o.internal||'未填'),o.name,'NT$ '+fmt(o.cents),o.machine].join('｜'),o.id));
+   for(const o of suggestions)option.append(new Option([label('vendor')+' '+(o.vendor||'未填'),label('internal')+' '+(o.internal||'未填'),o.name||'未填品名',catalogUnitCents(o)===null?'未填單價':'NT$ '+fmt(o.cents),o.machine].join('｜'),o.id));
    option.dataset.options=signature;
   }
   option.value=r.offerId;
  }
- fs.querySelector('.match').textContent=p?p.name+' · NT$ '+fmt(p.cents):offers.length>1?'這個料號對應多筆供應料件；請選一筆。':suggestions.length?'找到可能的料件，請選一筆。':r.key.trim()?'找不到相符料號，請先到料號庫新增。':'可輸入'+label('vendor')+'或'+label('internal')+'。';
+ fs.querySelector('.match').textContent=p?(p.name||'未填品名')+' · '+(catalogUnitCents(p)===null?'未填單價':'NT$ '+fmt(p.cents)):offers.length>1?'這個料號對應多筆供應料件；請選一筆。':suggestions.length?'找到可能的料件，請選一筆。':r.key.trim()?'找不到相符料號，請先到料號庫新增。':'可輸入'+label('vendor')+'或'+label('internal')+'。';
  const codes=fs.querySelector('.matched-codes');codes.replaceChildren();
  if(p)for(const c of layout(state).filter(c=>['vendor','internal'].includes(c.id))){
   const span=document.createElement('span');span.textContent=c.label+'：'+(p[c.id]||'—');codes.append(span);
  }
- fs.querySelector('.subtotal').textContent='這筆小計：NT$ '+fmt(sum(r,p));
- const add=draft.reduce((n,v)=>n+sum(v),0), prior=orderBatches(state).find(b=>b.id===draftBatch)?.totalCents??0;
- $('batch-total').textContent=(draftBatch?'追加後本單合計：NT$ ':'本單合計：NT$ ')+fmt(add+prior);
+ const name=fs.querySelector('[name="orderName"]'), price=fs.querySelector('[name="orderPrice"]');
+ name.parentElement.hidden=!p||!!p.name;name.disabled=name.parentElement.hidden;
+ price.parentElement.hidden=!p||catalogUnitCents(p)!==null;price.disabled=price.parentElement.hidden;
+ const subtotal=sum(r,p);
+ fs.querySelector('.subtotal').textContent=subtotal===null?'這筆小計：—':'這筆小計：NT$ '+fmt(subtotal);
+ const sums=draft.map(v=>sum(v)),prior=orderBatches(state).find(b=>b.id===draftBatch)?.totalCents??0;
+ $('batch-total').textContent=(draftBatch?'追加後本單合計：':'本單合計：')+(sums.includes(null)?'等單價和數量填完':'NT$ '+fmt(sums.reduce((a,b)=>a+b,prior)));
 }
 function orderForm(activeIndex){
  const host=$('orders-draft');host.hidden=false;
@@ -641,7 +654,7 @@ function orderForm(activeIndex){
  '<div class="table-wrap" role="region" aria-label="新增訂單表格（可水平捲動）" tabindex="0"><table><thead><tr>'+
  [label('machineModel'),'料號先選',label('name')+'／'+label('unitCents'),label('machine'),label('qty'),'本列小計','其他資料','操作'].map(x=>'<th scope="col">'+esc(x)+'</th>').join('')+
  '</tr></thead><tbody>'+draft.map((r,i)=>'<tr data-row="'+i+'"><td>'+input(label('machineModel'),'machineModel',r.machineModel,'list="machine-model-list" maxlength="120"')+'</td><td>'+input('料號','key',r.key,'list="part-list" required maxlength="120"')+
- '<label class="offer-picker" hidden>選擇供應料件<select name="offerId" aria-label="選擇供應料件"></select></label></td><td><p class="match"></p><div class="matched-codes"></div></td><td>'+
+ '<label class="offer-picker" hidden>選擇供應料件<select name="offerId" aria-label="選擇供應料件"></select></label></td><td><p class="match"></p><div class="matched-codes"></div>'+input('本單品名','orderName',r.orderName,'maxlength="120"')+input('本單單價（NT$）','orderPrice',r.orderPrice,'inputmode="decimal"')+'</td><td>'+
  input(label('machine')+'（可改）','machine',r.machine,'list="machine-list" maxlength="120"')+'</td><td>'+
  input(label('qty'),'qty',r.qty,'type="number" min="1" max="999999" step="1" required')+'</td><td><span class="subtotal"></span></td><td><details '+
  (r.eta||r.mr||r.po||Object.values(r.custom).some(Boolean)?'open':'')+'><summary>更多欄位</summary><div class="form-grid">'+details(r)+'</div></details></td>'+
@@ -657,6 +670,7 @@ function orderForm(activeIndex){
   const fs=e.target.closest('[data-row]');if(!fs||!e.target.name)return;
   const i=Number(fs.dataset.row),r=draft[i],k=e.target.name;
   if(k==='key'||k==='offerId'){
+   const priorOffer=selectedOffer(r)?.id;
    if(k==='key'){
     if(r.key.trim().normalize('NFKC').toUpperCase()!==e.target.value.trim().normalize('NFKC').toUpperCase())r.offerId='';
     r.key=e.target.value;
@@ -668,9 +682,11 @@ function orderForm(activeIndex){
     r.offerId=e.target.value;
    }
    const p=selectedOffer(r);
+   if(priorOffer!==p?.id){r.orderName='';r.orderPrice='';fs.querySelector('[name="orderName"]').value='';fs.querySelector('[name="orderPrice"]').value='';}
+   if(!r.machineModelOverride){r.machineModel=p?.machineModel??'';fs.querySelector('[name="machineModel"]').value=r.machineModel;}
    if(!r.machineOverride){r.machine=purchaseDefaultMachine(p);fs.querySelector('[name="machine"]').value=r.machine;}
   }else if(k.startsWith('custom-'))r.custom[k.slice(7)]=e.target.value;
-  else {r[k]=e.target.value;if(k==='machine')r.machineOverride=!!r.machine.trim();}
+  else {r[k]=e.target.value;if(k==='machine')r.machineOverride=!!r.machine.trim();if(k==='machineModel')r.machineModelOverride=!!r.machineModel.trim();}
   linePreview(i);
  };
  form.onchange=e=>{if(e.target.name==='offerId')form.oninput(e);};
@@ -683,6 +699,9 @@ function orderForm(activeIndex){
   for(const [i,r] of draft.entries()){
    const offers=lookupOffers(state,r.key),p=selectedOffer(r,offers);
    if(!p)return failDraft('第 '+(i+1)+' 列：'+(offers.length?'請選擇供應料件再儲存。':'料號還未對應，請確認或先新增料件。'));
+   if(!r.machine.trim()&&!purchaseDefaultMachine(p))return failDraft('第 '+(i+1)+' 列：這張訂單要填機台。');
+   if(!p.name&&!r.orderName.trim())return failDraft('第 '+(i+1)+' 列：這張訂單要填品名。');
+   if(selectedCents(r,p)===null)return failDraft('第 '+(i+1)+' 列：這張訂單要填有效的實際單價。');
    rows.push({...r,partId:p.id,offerRevision:{cents:p.cents,machine:p.machine,vendor:p.vendor,internal:p.internal,name:p.name}});
   }
   mutate({type:'create',rows,...(draftBatch?{batchId:draftBatch}:{batchNote:draftNote})},()=>{endDraft();tab('orders');msg('已新增 '+rows.length+' 筆訂單。');},failDraft);

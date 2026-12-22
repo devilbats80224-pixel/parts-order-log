@@ -55,3 +55,38 @@ test('workbook machine names preserve embedded spaces, delimiters and literal qu
  assert.deepEqual(catalogWorkbookList('Tool A、"Tool B, Station 2"\nTool C'),['Tool A','Tool B, Station 2','Tool C']);
  assert.throws(()=>catalogWorkbookList('"Incomplete'),/未關閉/);
 });
+
+test('new Excel parts may omit all but a part number; order creation requires real cost and keeps import blanks intact',()=>{
+ const s=fresh();
+ insert(s,[
+  {line:1,values:{vendor:'00001'}},
+  {line:2,values:{internal:'00002',name:'尚未報價品名'}},
+  {line:3,values:{vendor:'00003',name:'已知品名',machine:'Tool A'}}
+ ]);
+ const bare=s.parts.find(p=>p.vendor==='00001');
+ const partly=s.parts.find(p=>p.internal==='00002');
+ const withTool=s.parts.find(p=>p.vendor==='00003');
+ assert.deepEqual([bare.name,bare.machine,bare.machineModel,bare.cents],['','','',null]);
+ assert.deepEqual([partly.name,partly.machine,partly.cents],['尚未報價品名','',null]);
+ assert.deepEqual(s.catalogClasses,undefined);
+ assert.equal(withTool.machine,'Tool A');assert.equal(withTool.cents,null);
+ assert.ok(!Object.hasOwn(bare,'classIds'));
+ const before=structuredClone(s);
+ const buy=(partId,extra={})=>save(s,{type:'create',rows:[{partId,qty:2,...extra}]});
+ assert.throws(()=>buy(bare.id,{orderName:'完成',orderPrice:'2'}),/填這張訂單的機台/);
+ assert.throws(()=>buy(bare.id,{machine:'T',orderPrice:'2'}),/填這張訂單的品名/);
+ assert.throws(()=>buy(bare.id,{machine:'T',orderName:'完成'}),/實際單價/);
+ assert.throws(()=>buy(bare.id,{machine:'T',orderName:'完成',orderPrice:null}),/實際單價/);
+ assert.deepEqual(s,before);
+ buy(bare.id,{machine:'T',orderName:'完成',orderPrice:'1.25'});
+ assert.deepEqual(s.parts,before.parts,'order-only completion must not modify the catalog');
+ assert.deepEqual([s.orders[0].name,s.orders[0].unitCents,s.orders[0].totalCents],['完成',125,250]);
+ const old=s.orders[0];
+ save(s,{type:'edit-catalog-row',baseRevision:s.revision,id:bare.id,patch:{price:'0'}});
+ assert.equal(s.parts.find(p=>p.id===bare.id).cents,0,'explicit free item differs from unknown price');
+ save(s,{type:'edit-catalog-row',baseRevision:s.revision,id:bare.id,patch:{name:'後補品名'}});
+ save(s,{type:'catalog-machines',baseRevision:s.revision,id:bare.id,names:'"Tool A"',defaultMachine:'Tool A'});
+ buy(bare.id,{orderPrice:'100',orderName:'不得蓋原品名'});
+ assert.deepEqual([s.orders[0].name,s.orders[0].unitCents,s.orders[0].machine],['後補品名',0,'Tool A']);
+ assert.equal(s.orders[1].id,old.id);assert.equal(s.orders[1].unitCents,125);
+});

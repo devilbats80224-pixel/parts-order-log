@@ -5,20 +5,22 @@ import {pathToFileURL} from 'node:url';
 import {app} from '../server.mjs';
 import {layout} from '../public/model.mjs';
 import {catalogWorkbookFixture} from './catalog-workbook-fixture.mjs';
+import {workbookFixture} from './material-fixture.mjs';
 const old=process.env.PARTS_WORKBOOK_OLD_DIST;
-const server=app(':memory:',old?{siteRoot:()=>pathToFileURL(old.replace(/\/$/,'')+'/')}:{});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const origin='http://127.0.0.1:'+server.address().port;
-const get=async a=>{
- const r=await fetch(origin+'/api/state',a?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(a)}:undefined);
- assert.ok(r.ok,'synthetic state action expected success '+r.status);
- return r.json();
-};
 const chromeOptions=process.env.PARTS_CHROME_EXECUTABLE?{executablePath:process.env.PARTS_CHROME_EXECUTABLE}:{};
 const ranges=process.env.PARTS_WORKBOOK_DESKTOP_ONLY==='1'||old?[false]:[true,false];
 const mobileDriver=process.env.PARTS_WEBKIT_DRIVER?(await import(process.env.PARTS_WEBKIT_DRIVER)).default.webkit:webkit;
-let browser;
-try{
+for(const isMobile of ranges){
+ const server=app(':memory:',old?{siteRoot:()=>pathToFileURL(old.replace(/\/$/,'')+'/')}:{});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin='http://127.0.0.1:'+server.address().port;
+ const get=async a=>{
+  const r=await fetch(origin+'/api/state',a?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)}:undefined);
+  assert.ok(r.ok,'synthetic state action expected success '+r.status);
+  return r.json();
+ };
+ let browser;
+ try{
  const offer=await get({type:'part',name:'Another old offer',vendor:'EXISTING-P',internal:'DEMO-T-101',machine:'TA',price:'12.34'});
  const second=offer.parts.at(-1);
  const field=(await get({type:'field',scope:'orders',label:'外部追蹤碼'})).fields[0];
@@ -26,7 +28,6 @@ try{
  await get({type:'column-layout',scope:'orders',expected:fields,columns:moved});
  await get({type:'create',rows:[{partId:'sample-a',qty:2,mr:'000031',po:'000041',eta:'2027-01-20',custom:{[field.id]:'=0012'}},{partId:'sample-b',qty:3}]});
  await get({type:'create',rows:[{partId:'sample-c',qty:1}]});
- for(const isMobile of ranges){
   browser=await (isMobile?mobileDriver.launch():chromium.launch(chromeOptions));
   const page=await browser.newPage(isMobile?{viewport:{width:375,height:812},isMobile:true,hasTouch:true,acceptDownloads:true}:{acceptDownloads:true});
   page.setDefaultTimeout(7000);
@@ -41,10 +42,10 @@ try{
   }
   assert.equal(await importButton.count(),1);
   let writes=0;page.on('request',r=>{if(r.method()==='POST'&&r.url()===origin+'/api/state')writes++;});
-  if(isMobile||ranges.length===1){
+  {
    const start=await get();
    await importButton.click();
-   await page.locator('#catalog-excel-file').setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:catalogWorkbookFixture()});
+   await page.locator('#editor[open] #catalog-excel-file').setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:catalogWorkbookFixture()});
    await page.locator('#catalog-excel-sheet').selectOption('1');
    assert.equal(await page.locator('#catalog-excel-head').inputValue(),'1');
    await page.locator('[data-catalog-map="7"]').selectOption('new:7');
@@ -52,7 +53,7 @@ try{
    const valid=page.locator('[data-catalog-row="0"]'), ambiguous=page.locator('[data-catalog-row="1"]'), missing=page.locator('[data-catalog-row="2"]');
    await ambiguous.waitFor();
    assert.match(await ambiguous.locator('[data-catalog-row-status]').innerText(),/明確選/);
-   assert.match(await missing.locator('[data-catalog-row-status]').innerText(),/新增時請填品名/);
+   assert.match(await missing.locator('[data-catalog-row-status]').innerText(),/至少需要一種料號/);
    assert.equal(writes,0,'file selection and preview send no API writes');
    await valid.getByText('查看或補填欄位／分類').click();
    assert.equal(await valid.locator('[data-catalog-value="vendor"]').inputValue(),'00012');
@@ -70,7 +71,7 @@ try{
    const response=await submitted;
    assert.ok(response, 'confirmation must submit once; form status '+await page.locator('#form-error').textContent());
    assert.ok(response.ok(), 'valid exact synthetic rows rejected: '+JSON.stringify((await response.json()).error));
-   await page.getByText('已匯入料號庫：新增 1 筆、更新 1 筆。',{exact:true}).waitFor();
+   await page.getByText('已匯入料號庫：新增 2 筆、更新 1 筆。',{exact:true}).waitFor();
    assert.equal(writes,1,'only confirmed projected JSON rows are sent');
    const state=await get(), item=state.parts.find(p=>p.vendor==='00012');
    assert.ok(item&&item.cents===2540);assert.equal(item.name,'另一家供應商');
@@ -80,11 +81,13 @@ try{
    assert.equal(state.parts.find(p=>p.id==='sample-a').cents,9905);
    assert.equal(state.orders.find(o=>o.partId==='sample-a').unitCents,12500,'historic order price is never rewritten');
    assert.ok(state.catalogClasses.find(c=>c.id===item.classIds[0]&&c.label==='Chamber A'));
-   assert.equal(state.parts.some(p=>p.internal==='BAD-INTERNAL'),false);
+   assert.equal(state.parts.some(p=>p.name==='缺料號不能存'),false);
+   const nameOnly=state.parts.find(p=>p.internal==='PART-NAME-ONLY');
+   assert.deepEqual([nameOnly.name,nameOnly.machine,nameOnly.machineModel,nameOnly.cents],['純品名料件','','',null]);
    assert.deepEqual(state.orders,start.orders);
    await importButton.click();
-   await page.locator('#catalog-excel-file').setInputFiles({name:'fixture-stale.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:catalogWorkbookFixture()});
-   await page.locator('#catalog-excel-sheet').selectOption('1');await page.locator('#catalog-excel-preview').click();
+   await page.locator('#editor[open] #catalog-excel-file').setInputFiles({name:'fixture-stale.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:catalogWorkbookFixture()});
+   await page.locator('#catalog-excel-sheet').selectOption('1').catch(async error=>{throw Error('Stale workbook worksheet picker: '+(await page.locator('#form-error').textContent())+'; '+error.message);});await page.locator('#catalog-excel-preview').click();
    const stale=page.locator('[data-catalog-row="1"]');await stale.locator('[data-catalog-choice]').selectOption('sample-a');
    const current=await get({type:'edit-catalog-row',id:'sample-a',baseRevision:state.revision,patch:{name:'守住別人的更新'}});
    const conflicted=page.waitForResponse(r=>r.url()===origin+'/api/state'&&r.request().method()==='POST');
@@ -135,7 +138,38 @@ try{
   const [all]=await download(async()=>{await exportButton.click();await page.locator('#order-export-scope').selectOption('all');});
   assert.equal(all.length,4);assert.ok(all.flat().includes('DEMO-T-103'));
   assert.equal(writes,beforeDownload,'exports do not write the catalog or orders');
+  await page.getByRole('button',{name:'料號庫',exact:true}).click();
+  await importButton.click();
+  await page.locator('#editor[open] #catalog-excel-file').setInputFiles({name:'one-column.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:catalogWorkbookFixture()});
+  await page.locator('#catalog-excel-sheet').selectOption('2');
+  await page.locator('#catalog-excel-preview').click();
+  await page.locator('#catalog-confirm').click();
+  await page.getByText('已匯入料號庫：新增 1 筆、更新 0 筆。',{exact:true}).waitFor();
+  const saved=await get(),bare=saved.parts.find(x=>x.vendor==='00627');
+  assert.ok(bare);
+  assert.deepEqual([bare.name,bare.machine,bare.machineModel,bare.cents],['','','',null]);
+  assert.ok(!Object.hasOwn(bare,'classIds'));
+  const entry=page.locator('[data-part-id="'+bare.id+'"]');
+  assert.equal((await entry.locator('[data-column-value="unitCents"]').innerText()).trim(),'—');
+  await entry.getByRole('button',{name:'帶入訂單',exact:true}).click();
+  const form=page.locator('#order-form');
+  await form.getByRole('button',{name:'儲存訂單',exact:true}).click();
+  assert.match(await form.locator('#draft-error').innerText(),/機台/);
+  await form.locator('[name="machine"]').fill('訂單專用機台');
+  await form.getByRole('button',{name:'儲存訂單',exact:true}).click();
+  assert.match(await form.locator('#draft-error').innerText(),/品名/);
+  await form.locator('[name="orderName"]').fill('訂單專用品名');
+  await form.getByRole('button',{name:'儲存訂單',exact:true}).click();
+  assert.match(await form.locator('#draft-error').innerText(),/實際單價/);
+  assert.deepEqual((await get()).orders,saved.orders,'unpriced catalog row must not write a zero-price order');
+  assert.match(await form.locator('#batch-total').innerText(),/等單價/);
+  await form.locator('[name="orderPrice"]').fill('9.75');
+  await form.getByRole('button',{name:'儲存訂單',exact:true}).click();
+  await page.getByText('已新增 1 筆訂單。',{exact:true}).waitFor();
+  const finished=await get(),newOrder=finished.orders.find(o=>o.partId===bare.id);
+  assert.deepEqual([newOrder.name,newOrder.machine,newOrder.unitCents],['訂單專用品名','訂單專用機台',975]);
+  assert.deepEqual(finished.parts.find(x=>x.id===bare.id),bare,'order-only completion may not fill the catalog implicitly');
   await browser.close();browser=null;
   console.log((isMobile?'Mobile WebKit':'Desktop Chromium')+' actual packaged workbook routes passed.');
- }
-}finally{await browser?.close();await new Promise(r=>server.close(r));}
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
+}
