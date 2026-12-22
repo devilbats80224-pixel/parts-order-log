@@ -1,5 +1,5 @@
 import {chooseHeader,previewRows,propose,MAX_IMPORT_ROWS} from './material-import.mjs';
-import {layout} from './model.mjs';
+import {layout,orderReference} from './model.mjs';
 
 export function materialSheet({state,open,close,fail,msg,mutate,editor,esc}){
  let workbook, activeFile=0;
@@ -41,7 +41,7 @@ export function materialSheet({state,open,close,fail,msg,mutate,editor,esc}){
    reviewPanel();
   };
  };
- const orderName=(o)=>[o.machine,o.name,o.vendor&&'廠商料號 '+o.vendor,o.internal&&'台積料號 '+o.internal,o.createdAt?.slice(0,10),o.qty+' 件',o.mr&&'MR '+o.mr,o.po&&'PO '+o.po,'訂單尾碼 '+o.id.slice(-6)].filter(Boolean).join('｜');
+ const orderName=(o)=>[o.machine,o.name,o.vendor&&'廠商料號 '+o.vendor,o.internal&&'台積料號 '+o.internal,o.createdAt?.slice(0,10),o.qty+' 件',o.mr&&'MR '+o.mr,o.po&&'PO '+o.po,orderReference(o)].filter(Boolean).join('｜');
  const reviewPanel=()=>{
   host().innerHTML='<p class="hint">可改預覽內容或取消勾選。找不到料號不會新增訂單，同料號有多筆請自己選；原本已有不同內容也不會被蓋掉。</p>'+
    review.map((r,i)=>{

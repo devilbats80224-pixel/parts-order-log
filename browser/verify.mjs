@@ -261,10 +261,25 @@ try{
  const added=(await json({type:'part',machine:'假料號機台',name:'原料號 12',internal:'12',price:'11'})).parts.find(x=>x.internal==='12');
  await json({type:'create',rows:[{partId:added.id,qty:'2'}]});
  await json({type:'create',rows:[{partId:'sample-a',machine:'唯一可選機台',qty:'8'},{partId:'sample-c',qty:'5'}]});
+ await json({type:'create',rows:[{partId:'sample-a',machine:'唯一可選機台',qty:'8'}]});
  const beforeImport=await json();
  const beforeB=beforeImport.orders.find(o=>o.vendor==='DEMO-P-102');
  await json({type:'edit',id:beforeB.id,version:beforeB.version,po:'KEEP-ORIGINAL'});
  await page.reload();await page.locator('#orders tbody tr').first().waitFor();
+ const indistinguishable=beforeImport.orders.filter(o=>o.machine==='唯一可選機台');
+ assert.equal(indistinguishable.length,2);
+ const selectedOrder=indistinguishable[0], untouchedOrder=indistinguishable[1];
+ const visibleRefs=new Map();
+ for(const o of indistinguishable){
+  const ref=await page.locator('[data-order-id="'+o.id+'"] [data-order-reference]').allTextContents();
+  assert.equal(ref.length,1,'Saved row must show the reference used by the Excel chooser');
+  visibleRefs.set(o.id,ref[0]);
+ }
+ assert.notEqual(visibleRefs.get(selectedOrder.id),visibleRefs.get(untouchedOrder.id));
+ await page.locator('#search').fill(visibleRefs.get(selectedOrder.id));
+ assert.equal(await page.locator('[data-order-id]').count(),1);
+ assert.equal(await page.locator('[data-order-id]').getAttribute('data-order-id'),selectedOrder.id);
+ await page.locator('#search').fill('');
  const writes=[], external=[];
  page.on('request',request=>{
   if(!request.url().startsWith(base+'/'))external.push(request.url());
@@ -283,7 +298,10 @@ try{
  assert.equal(await line4.getByLabel('請選對應訂單').inputValue(),'');
  assert.ok((await line4.locator('option').allTextContents()).some(x=>x.includes('V-ALT-BROWSER')));
  assert.equal(await line4.getByLabel('MR 單號').inputValue(),'000012');
- await line4.getByLabel('請選對應訂單').selectOption({label:(await line4.locator('option').allTextContents()).find(x=>x.includes('唯一可選機台'))});
+ const optionLabels=await line4.locator('option').allTextContents();
+ const exactLabel=optionLabels.find(x=>x.includes(visibleRefs.get(selectedOrder.id)));
+ assert.ok(exactLabel,'Saved row reference must be visible in the import choice');
+ await line4.getByLabel('請選對應訂單').selectOption({label:exactLabel});
  await line4.getByLabel('PO 單號').fill('PO-EDITED');
  await line5.getByText('既有值不同',{exact:false}).waitFor();
  assert.equal(await line6.getByLabel('MR 單號').inputValue(),'');
@@ -297,7 +315,8 @@ try{
  assert.deepEqual(Object.keys(writes[0]).sort(),['rows','type']);
  assert.deepEqual(Object.keys(writes[0].rows[0]).sort(),['id','part','updates','version']);
  assert.deepEqual(external,[]);
- const afterImport=await json(), hit=afterImport.orders.find(o=>o.machine==='唯一可選機台');
+ const afterImport=await json(), hit=afterImport.orders.find(o=>o.id===selectedOrder.id);
+ assert.equal(afterImport.orders.find(o=>o.id===untouchedOrder.id).mr,'');
  assert.equal(hit.mr,'000012');assert.equal(hit.po,'PO-EDITED');assert.equal(hit.eta,'2027-01-10');
  assert.equal(hit.name,'清潔墊（示範）');assert.equal(hit.qty,8);assert.equal(hit.totalCents,100000);
  assert.equal(hit.custom[afterImport.fields.find(f=>f.label==='領料人').id],'<em>僅文字</em>');
