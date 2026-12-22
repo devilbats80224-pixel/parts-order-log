@@ -8,6 +8,23 @@ export function mountReleaseClient(){
  document.documentElement.dataset.webRelease=version;
  let verifiedAt=0, latest=null, inflight=null;
  const hasDraft=()=>!!document.querySelector('.cell-form, #editor[open], #orders-draft:not([hidden]), #parts-draft:not([hidden]), .grid-controls');
+ const dialogNotice=(message,link)=>{
+  const dialog=document.querySelector('#editor[open]');
+  if(!dialog)return;
+  let notice=dialog.querySelector('[data-dialog-release-notice]');
+  if(!notice){
+   notice=document.createElement('section');notice.className='notice release-notice';
+   notice.dataset.dialogReleaseNotice='';notice.setAttribute('aria-label','網頁版本');
+   const explanation=document.createElement('p');explanation.setAttribute('role','status');
+   const target=document.createElement('a');target.target='_blank';target.rel='noopener noreferrer';
+   target.textContent='在新分頁開新版';
+   notice.append(explanation,target);dialog.querySelector('.dialog-head').after(notice);
+  }
+  notice.querySelector('p').textContent=message;
+  const target=notice.querySelector('a');target.hidden=!link;
+  if(link)target.href=link;
+ };
+ document.querySelector('#editor').addEventListener('close',()=>document.querySelector('[data-dialog-release-notice]')?.remove());
  const show=(other)=>{
   latest=other;
   const draft=hasDraft();
@@ -19,6 +36,9 @@ export function mountReleaseClient(){
   target.searchParams.set('v',other);
   reopen.href=target.href;reopen.hidden=false;
   reload.hidden=draft;
+  // A native modal makes the background announcement inert; mirror it
+  // inside the existing dialog without touching the user's pending form.
+  dialogNotice(label.textContent,target.href);
  };
  reload.onclick=()=>{
   if(hasDraft()){show(latest);return;}
@@ -37,12 +57,14 @@ export function mountReleaseClient(){
     if(typeof report?.version!=='string'||!versionPattern.test(report.version))throw Error('release');
     if(report.version!==version){show(report.version);return false;}
     verifiedAt=Date.now();
-    panel.hidden=true;return true;
+    panel.hidden=true;
+    document.querySelector('[data-dialog-release-notice]')?.remove();
+    return true;
    }catch{
     verifiedAt=0;
     panel.hidden=false;panel.dataset.releaseState='unavailable';
     label.textContent='暫時無法確認網頁版本，草稿已留在這個分頁。請確認網路後再試。';
-    reopen.hidden=true;reload.hidden=true;return false;
+    reopen.hidden=true;reload.hidden=true;dialogNotice(label.textContent,null);return false;
    }finally{inflight=null;}
   })();
   return inflight;
