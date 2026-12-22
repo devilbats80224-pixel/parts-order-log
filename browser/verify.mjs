@@ -413,6 +413,7 @@ try{
  const catRow=page.locator('#parts [data-part-id="sample-a"]');
  await catRow.waitFor();
  await catRow.getByRole('button',{name:'適用機台／模組'}).click();
+ await page.getByLabel('共用備註').fill('合成備註：可共用相同模組');
  await page.getByLabel('直接輸入多台機台').fill('Fixture Tool B + Fixture Tool C');
  await page.locator('#machine-preview').getByText('辨識到 2 台：Fixture Tool B、Fixture Tool C',{exact:true}).waitFor();
  await page.getByRole('button',{name:'儲存關聯'}).click();
@@ -420,6 +421,7 @@ try{
  const linked=await json(), linkedPart=linked.parts.find(x=>x.id==='sample-a');
  assert.equal(linked.parts.length,partTotal);
  assert.equal(linkedPart.classIds.length,3);
+ assert.equal(linkedPart.compatibilityNote,'合成備註：可共用相同模組');
  assert.match(await catRow.locator('[data-column-value="machine"]').textContent(),/Fixture Tool B、Fixture Tool C/);
  await page.locator('.catalog-crumb[data-class-pick="'+model.id+'"]').click();
  await page.getByRole('button',{name:'Fixture Tool B',exact:true}).click();
@@ -448,6 +450,17 @@ try{
  assert.equal((await json()).parts.length,partTotal);
  assert.deepEqual((await json()).orders,snapshot.orders);
  assert.equal(await page.getByRole('button',{name:'Fixture Tool B',exact:true}).count(),0);
+ await page.getByRole('button',{name:'全部料號庫',exact:true}).click();
+ await page.locator('#parts [data-part-id="sample-a"]').getByRole('button',{name:'適用機台／模組'}).click();
+ await page.locator('#known-machines [name=knownMachine][value="Fixture Tool B"]').check();
+ await page.getByLabel('共用備註').fill('合成備註：候選機台已選');
+ await page.getByRole('button',{name:'儲存關聯'}).click();
+ await page.getByText('已儲存適用機台及模組。').waitFor();
+ const afterCandidate=await json();
+ const selectedNode=afterCandidate.catalogClasses.find(n=>n.label==='Fixture Tool B'&&n.parentId===model.id);
+ assert.ok(selectedNode);
+ assert.ok(afterCandidate.parts.find(p=>p.id==='sample-a').classIds.includes(selectedNode.id));
+ assert.equal(afterCandidate.parts.find(p=>p.id==='sample-a').compatibilityNote,'合成備註：候選機台已選');
  await page.getByRole('button',{name:'＋ 新增訂單'}).click();
  const rowSuggest=page.locator('#orders-draft [data-row="0"]');
  await rowSuggest.getByLabel('料號',{exact:true}).fill('emop101');

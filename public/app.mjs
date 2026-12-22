@@ -1,4 +1,4 @@
-import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogMachineLabels,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
+import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineCandidates,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 let state,draft=null,busy=false;
 const batchFold=new Map(), periodFold=new Map(), orderScroll=new Map();
@@ -56,7 +56,7 @@ function table(rows,scope,{groups=[],filtering=false}={}){
   (order?'<small class="hint" data-order-reference>'+esc(orderReference(row))+'</small> ':
    '<button type="button" class="primary" data-use="'+esc(row.id)+'">帶入訂單</button> '+
    '<button type="button" data-part-links="'+esc(row.id)+'">適用機台／模組</button>'+
-   (paths.length?'<small class="catalog-linked-paths">'+esc(paths.map(path=>path.map(n=>n.label).join(' › ')).join('；'))+'</small>':' '))+
+   (paths.length?'<small class="catalog-linked-paths">'+esc(paths.map(path=>path.map(n=>n.label).join(' › ')).join('；'))+'</small>':' ')+(row.compatibilityNote?'<small class="catalog-linked-paths">共用備註：'+esc(row.compatibilityNote)+'</small>':''))+
   (owner()?'<button type="button" class="grid-remove" data-remove-record="'+esc(row.id)+'" aria-label="移除 '+esc(row.name)+'">移除</button>':'')+'</td></tr>';};
  const grid=(rows,name)=>'<div class="table-wrap" role="region" aria-label="'+esc(name)+'（可水平捲動）" tabindex="0"><table aria-label="'+esc(name)+'"><thead><tr>'+
   header+'<th scope="col">操作</th></tr></thead><tbody>'+rows.map(row).join('')+
@@ -352,23 +352,35 @@ function editPartLinks(id){
  const nodes=catalogClasses(state), paths=catalogPathsForPart(state,p);
  const chosen=new Set(Array.isArray(p.classIds)?p.classIds:paths.map(path=>path.at(-1)).filter(n=>n.kind==='machine').map(n=>n.id));
  const matches=[...new Set(paths.map(path=>path[0]?.id).filter(Boolean))];
- const model=catalogPath(state,catalogSelection)[0]?.id??(matches.length===1?matches[0]:'');
- const checked=nodes.filter(n=>n.kind!=='model').map(n=>'<label class="check"><input type="checkbox" name="classId" value="'+esc(n.id)+'" '+(chosen.has(n.id)?'checked':'')+'>'+esc(pathText(n.id))+'</label>').join('');
+ const models=nodes.filter(n=>n.kind==='model');
+ const model=catalogPath(state,catalogSelection)[0]?.id??(matches.length===1?matches[0]:models.length===1?models[0].id:'');
+ const checked=nodes.filter(n=>n.kind!=='model').map(n=>'<label class="check" data-link-root="'+esc(catalogPath(state,n.id)[0]?.id??'')+'"><input type="checkbox" name="classId" value="'+esc(n.id)+'" '+(chosen.has(n.id)?'checked':'')+'>'+esc(pathText(n.id))+'</label>').join('');
  open('適用機台／模組','<p>'+esc(p.name)+'｜'+esc(p.vendor||p.internal)+'</p><form id="part-links-form">'+
-  '<div class="catalog-links">'+(checked||'<p class="hint">先建立機型，再加機台或部位。</p>')+'</div>'+
-  (owner()&&nodes.some(n=>n.kind==='model')?'<label>要直接輸入機台的機型<select name="modelId">'+catalogOption('','請選機型',!model)+nodes.filter(n=>n.kind==='model').map(n=>catalogOption(n.id,n.label,n.id===model)).join('')+'</select></label>'+
-  '<label>直接輸入多台機台<textarea name="machineNames" maxlength="2000" placeholder="如 A1、A2，或用空格、逗號、換行分開"></textarea><small id="machine-preview" class="hint" aria-live="polite"></small></label>':'')+
+  (models.length?'<label>機型<select name="modelId">'+catalogOption('','全部機型',!model)+models.map(n=>catalogOption(n.id,n.label,n.id===model)).join('')+'</select></label>':'')+
+  '<p class="hint">已建立的機台及各自部位／模組（勾選適用的分類）：</p><div class="catalog-links">'+(checked||'<p class="hint">目前尚未建立機台或模組。</p>')+'</div>'+
+  (owner()&&models.length?'<div id="known-machines"></div><label>直接輸入多台機台<textarea name="machineNames" maxlength="2000" placeholder="如 A1、A2，或用空格、逗號、換行分開"></textarea><small id="machine-preview" class="hint" aria-live="polite"></small></label>':'')+
+  '<label>共用備註<textarea name="compatibilityNote" maxlength="500" placeholder="哪些機台或部位可共用、使用條件等">'+esc(p.compatibilityNote??'')+'</textarea></label>'+
   '<p class="hint">設錯了就取消勾選，再按「儲存關聯」。也可清除全部，料件與預設下單機台都會保留。</p>'+
   '<div class="form-actions"><button type="button" id="links-clear">取消全部勾選</button><button type="button" id="links-auto">依機台自動歸類</button>'+
   '<button type="submit" class="primary">儲存關聯</button></div></form>');
+ const modelPicker=$('part-links-form').elements.modelId,known=$('known-machines');
+ const refreshCandidates=()=>{
+  const selected=modelPicker?.value??'';
+  for(const row of $('part-links-form').querySelectorAll('[data-link-root]'))row.hidden=!!selected&&row.dataset.linkRoot!==selected&&!row.querySelector('input').checked;
+  if(!known)return;
+  const list=catalogMachineCandidates(state,selected).filter(c=>!c.id);
+  known.innerHTML=list.length?'<p class="hint">已記錄但尚未加入此機型的機台（勾選才加入）：</p>'+list.map(c=>'<label class="check"><input type="checkbox" name="knownMachine" value="'+esc(c.label)+'">'+esc(c.label)+'</label>').join(''):'';
+ };
+ if(modelPicker)modelPicker.onchange=refreshCandidates;
+ refreshCandidates();
  const machineEntry=$('part-links-form').elements.machineNames;
  if(machineEntry){const preview=()=>{const names=splitMachineNames(machineEntry.value);$('machine-preview').textContent=names.length?'辨識到 '+names.length+' 台：'+names.join('、'):'';};machineEntry.oninput=preview;preview();}
- $('links-clear').onclick=()=>{$('part-links-form').querySelectorAll('[name="classId"]').forEach(x=>x.checked=false);const draft=$('part-links-form').elements.machineNames;if(draft){draft.value='';draft.oninput?.();}};
+ $('links-clear').onclick=()=>{$('part-links-form').querySelectorAll('[name="classId"], [name="knownMachine"]').forEach(x=>x.checked=false);const draft=$('part-links-form').elements.machineNames;if(draft){draft.value='';draft.oninput?.();}};
  $('links-auto').onclick=()=>mutate({type:'catalog-links',id,mode:'automatic',baseRevision:state.revision},()=>{close();msg('已恢復依機台自動歸類。');});
  $('part-links-form').onsubmit=e=>{
   e.preventDefault();const data=new FormData(e.target);
-  const machineNames=String(data.get('machineNames')??'').trim(), modelId=data.get('modelId');
-  mutate({type:'catalog-links',id,mode:'replace',classIds:data.getAll('classId'),...(machineNames?{modelId,machineNames}:{}),baseRevision:state.revision},()=>{close();msg('已儲存適用機台及模組。');});
+  const machineNames=[...data.getAll('knownMachine'),String(data.get('machineNames')??'').trim()].filter(Boolean).join('、'), modelId=data.get('modelId');
+  mutate({type:'catalog-links',id,mode:'replace',classIds:data.getAll('classId'),compatibilityNote:String(data.get('compatibilityNote')??''),...(machineNames?{modelId,machineNames}:{}),baseRevision:state.revision},()=>{close();msg('已儲存適用機台及模組。');});
  };
 }
 function hasOrderFilters(){return !!($('order-from').value||$('order-to').value||$('search').value.trim()||selectedOrderStatus!=='all');}
@@ -396,7 +408,7 @@ function render(){
  renderTable([],'orders',{groups:filterOrderBatches(state,{from,to,query,orderArrival:arrival}),filtering:!!(from||to||query.trim()||arrival!=='all')});
  const partQuery=$('part-search').value;
  const fuzzy=new Set(catalogOffers(state,partQuery,state.parts.length).map(o=>o.id));
- const ps=state.parts.filter(p=>catalogInClass(state,p,catalogSelection)&&(!partQuery||fuzzy.has(p.id)||matching([p.name,p.machineModel,p.machine,p.vendor,p.internal,...catalogPathsForPart(state,p).flatMap(path=>path.map(n=>n.label)),...Object.values(p.custom??{})],partQuery)));
+ const ps=state.parts.filter(p=>catalogInClass(state,p,catalogSelection)&&(!partQuery||fuzzy.has(p.id)||matching([p.name,p.compatibilityNote,p.machineModel,p.machine,p.vendor,p.internal,...catalogPathsForPart(state,p).flatMap(path=>path.map(n=>n.label)),...Object.values(p.custom??{})],partQuery)));
  renderCatalogTree();
  renderTable(ps,'parts');
 }
