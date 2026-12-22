@@ -38,17 +38,19 @@ function sheetStyles(entries){
  if(!entries['xl/styles.xml'])return [0];
  const doc=documentOf(entries,'xl/styles.xml');
  if(doc.localName!=='styleSheet')throw Error(warning);
- const custom=new Set();
+ const custom=new Set(),zeroes=new Map();
  for(const n of direct(child(doc,'numFmts'),'numFmt')){
-  const fmt=(n.getAttribute('formatCode')??'').replace(/"(?:[^"]|"")*"|\[[^\]]*\]|\\./g,'');
+  const raw=n.getAttribute('formatCode')??'';
+  if(/^0{2,15}$/.test(raw))zeroes.set(Number(n.getAttribute('numFmtId')),raw.length);
+  const fmt=raw.replace(/"(?:[^"]|"")*"|\[[^\]]*\]|\\./g,'');
   if(/y/i.test(fmt)&&/m/i.test(fmt)&&/d/i.test(fmt))custom.add(Number(n.getAttribute('numFmtId')));
  }
  return direct(child(doc,'cellXfs'),'xf').map(n=>{
   const fmt=Number(n.getAttribute('numFmtId')??'0');
-  return dateFormats.has(fmt)||custom.has(fmt)?'date':fmt;
+  return dateFormats.has(fmt)||custom.has(fmt)?'date':zeroes.has(fmt)?{zeroes:zeroes.get(fmt)}:fmt;
  });
 }
-function value(c,strings,styles,system1904){
+function value(c,strings,styles,system1904,catalog){
  if(child(c,'f'))return badCell;
  const t=c.getAttribute('t'),v=child(c,'v')?.textContent??'';
  if(t==='inlineStr')return rich(child(c,'is'));
@@ -66,11 +68,13 @@ function value(c,strings,styles,system1904){
   if(!/^\d{1,6}$/.test(pos))return badCell;
   const format=styles[Number(pos)];
   if(format==='date')return xlDate(v,system1904);
+  if(catalog&&format?.zeroes&&/^\d{1,15}$/.test(v))return v.padStart(format.zeroes,'0');
+  if(catalog&&[0,2,4,7,8].includes(format)&&/^\d{1,8}\.\d{1,2}$/.test(v))return {number:v};
   return [0,1].includes(format)&&/^\d{1,15}$/.test(v)?v:badCell;
  }
  return badCell;
 }
-export async function openWorkbook(file){
+export async function openWorkbook(file,{catalog=false}={}){
  if(!/\.xlsx$/i.test(file.name??''))throw Error('只支援 .xlsx。舊版 .xls 請先另存為 .xlsx。');
  if(file.size>2*MiB)throw Error('Excel 檔案上限為 2 MB，請拆檔。');
  let seen=0,total=0;const names=new Set();
@@ -122,7 +126,7 @@ export async function openWorkbook(file){
      const p=position(cell.getAttribute('r'));
      if(p.col<=last||p.row!==line)throw Error(warning);
      last=p.col;
-     const v=value(cell,strings,styles,system1904);
+     const v=value(cell,strings,styles,system1904,catalog);
      if(v==='')continue;
      if(p.col>=60)throw Error('Excel 最多支援 60 欄，請先移除多餘欄位。');
      if(typeof v==='string'&&v.length>10000)throw Error(warning);

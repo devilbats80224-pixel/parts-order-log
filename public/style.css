@@ -95,3 +95,5 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .model-cell-form{flex-wrap:wrap;white-space:normal}.model-cell-context{flex-basis:100%}.model-cell-context button{display:block;margin-top:4px}
 
 .release-notice p{margin:0 0 6px}.release-notice a{display:inline-block;padding:8px;font-weight:700}.release-notice button{margin-right:5px}
+
+.catalog-preview-row{margin-block:1rem;min-width:0}.catalog-preview-row legend{overflow-wrap:anywhere;max-width:100%}.catalog-preview-row details{margin-block:.5rem}.catalog-preview-row .warning{font-weight:650}.catalog-preview-row select[multiple]{width:100%;max-width:100%}

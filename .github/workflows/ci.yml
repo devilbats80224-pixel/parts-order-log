@@ -56,8 +56,8 @@ jobs:
       - name: Mobile browser order workflow
         run: |
           set -o pipefail
-          (node browser/release-freshness.mjs && node browser/calendar.mjs && node browser/catalog-machines.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
-            printf '### Failed: Mobile browser order workflow\nExpected: Mobile release refresh preserves drafts and sessions, iPhone-style dates/headers work, machine edits retain scoped links/defaults, and existing edits, totals and imports pass.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          (node browser/catalog-workbook.mjs && node browser/release-freshness.mjs && node browser/calendar.mjs && node browser/catalog-machines.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
+            printf '### Failed: Mobile browser order workflow\nExpected: Mobile release refresh preserves drafts and sessions, iPhone-style dates/headers work, machine edits retain scoped links/defaults, and catalog Excel mapping/confirmation plus actual XLSX order downloads, existing edits, totals and imports pass.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
             head -100 /tmp/parts-browser.log >> "$GITHUB_STEP_SUMMARY"
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
