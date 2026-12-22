@@ -31,8 +31,8 @@ jobs:
       - name: Mobile browser order workflow
         run: |
           set -o pipefail
-          (node browser/calendar.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
-            printf '### Failed: Mobile browser order workflow\nExpected: 320px iPhone-style WebKit dates, calendar collapse and per-order headers work; Chrome preserves existing edits, totals, and import.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          (node browser/calendar.mjs && node browser/catalog-machines.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
+            printf '### Failed: Mobile browser order workflow\nExpected: 320px iPhone-style dates, collapse and per-order headers work; mobile and desktop machine edits keep scoped links/defaults, and Chrome preserves edits, totals and import.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
             head -100 /tmp/parts-browser.log >> "$GITHUB_STEP_SUMMARY"
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1

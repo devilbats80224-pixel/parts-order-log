@@ -200,3 +200,54 @@ test('selection groups only exact eligible unclassified rows, and removes only t
  assert.deepEqual(s.parts,[{...existing.parts[0],classIds:[]},...existing.parts.slice(1)]);
  assert.deepEqual(s.orders,existing.orders);
 });
+
+test('inline machine cell reconciles displayed multi-tool list, retaining modules and a valid purchase default',()=>{
+ const s=m.fresh(), a=node(s,'model','Model A'), b=node(s,'model','Model B');
+ const a1=node(s,'machine','HSSBA1',a.id), a2=node(s,'machine','HSSBA2',a.id), b2=node(s,'machine','HSSBA2',b.id);
+ const keep=node(s,'module','Kept module',a2.id), remove=node(s,'module','Removed module',a1.id);
+ save(s,{type:'edit-catalog-row',id:'sample-a',patch:{machine:'HSSBA2',machineModel:'Model A',name:'Unchanged title',price:'11.50'}});
+ save(s,{type:'catalog-links',id:'sample-a',mode:'add',classIds:[remove.id,keep.id],compatibilityNote:'Unchanged note'});
+ save(s,{type:'catalog-links',id:'sample-b',mode:'add',classIds:[b2.id]});
+ save(s,{type:'create',rows:[{partId:'sample-a',qty:1}]});
+ const prior=structuredClone(s);
+ assert.equal(m.catalogMachineInput(s,s.parts[0]),'HSSBA1、HSSBA2');
+ save(s,{type:'catalog-machines',id:'sample-a',names:'HSSBA2 NEW3、NEW4,NEW5\nNEW5',defaultMachine:'HSSBA2'});
+ assert.deepEqual(m.catalogMachineLabels(s,s.parts[0]),['HSSBA2','NEW3','NEW4','NEW5']);
+ assert.deepEqual(s.parts[0].classIds,[keep.id]);
+ assert.deepEqual(m.catalogPathsForPart(s,s.parts[0])[0].map(x=>x.id),[a.id,a2.id,keep.id]);
+ assert.equal(m.purchaseDefaultMachine(s.parts[0]),'HSSBA2');
+ assert.equal(s.parts[0].compatibilityNote,prior.parts[0].compatibilityNote);
+ assert.equal(s.parts[0].cents,prior.parts[0].cents);
+ assert.equal(s.parts[0].name,prior.parts[0].name);
+ assert.deepEqual(s.catalogClasses,prior.catalogClasses);
+ assert.deepEqual(s.parts.slice(1),prior.parts.slice(1));
+ assert.deepEqual(s.orders,prior.orders);
+ save(s,{type:'catalog-machines',id:'sample-a',names:'',defaultMachine:''});
+ assert.deepEqual(m.catalogMachineLabels(s,s.parts[0]),[]);
+ assert.deepEqual(s.parts[0].classIds,[]);
+ assert.equal(m.purchaseDefaultMachine(s.parts[0]),'');
+ assert.throws(()=>save(s,{type:'create',rows:[{partId:'sample-a',qty:1}]}),/機台/);
+ save(s,{type:'create',rows:[{partId:'sample-a',machine:'Explicit override',qty:1}]});
+ assert.equal(s.orders[0].machine,'Explicit override');
+ save(s,{type:'edit-catalog-row',id:'sample-a',patch:{name:'Only title changes'}});
+ assert.equal(s.parts[0].machine,'');
+ assert.equal(s.parts[0].name,'Only title changes');
+ assert.deepEqual(s.orders[1],prior.orders[0]);
+});
+
+test('inline machine editor requires genuine cross-model decisions and keeps exact chosen module paths',()=>{
+ const s=m.fresh(), a=node(s,'model','Model A'), b=node(s,'model','Model B');
+ const a1=node(s,'machine','SAME1',a.id), b1=node(s,'machine','SAME1',b.id);
+ const aa=node(s,'module','Module A',a1.id), bb=node(s,'module','Module B',b1.id);
+ save(s,{type:'edit-catalog-row',id:'sample-a',patch:{machine:'SAME1'}});
+ const before=structuredClone(s);
+ assert.throws(()=>save(s,{type:'catalog-machines',id:'sample-a',names:'SAME1',defaultMachine:'SAME1'}),/選擇|機型/);
+ assert.deepEqual(s,before);
+ save(s,{type:'catalog-links',id:'sample-a',mode:'add',classIds:[aa.id,bb.id]});
+ assert.equal(m.catalogMachineInput(s,s.parts[0]),'SAME1');
+ save(s,{type:'catalog-machines',id:'sample-a',names:'SAME1、"Manual A1 B2"',defaultMachine:'Manual A1 B2',choices:{SAME1:[b1.id]}});
+ assert.deepEqual(s.parts[0].classIds,[bb.id]);
+ assert.deepEqual(m.catalogMachineLabels(s,s.parts[0]),['SAME1','Manual A1 B2']);
+ assert.equal(m.purchaseDefaultMachine(s.parts[0]),'Manual A1 B2');
+ assert.equal(m.catalogMachineInput(s,s.parts[0]),'SAME1、"Manual A1 B2"');
+});

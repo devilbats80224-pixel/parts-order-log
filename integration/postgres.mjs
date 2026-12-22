@@ -160,7 +160,16 @@ const run=async()=>{
  const linked=await write(attach,member);
  assert.deepEqual(linked.parts.find(p=>p.id===part.id).classIds,[fixtureTool.id]);
  assert.deepEqual(linked.orders,beforeLinks.orders);
- const removeClass={type:'catalog-class',op:'remove-tree',id:fixtureModel.id,baseRevision:linked.revision};
+ const machineList={type:'catalog-machines',id:part.id,names:'"Fixture A" NEW-SCOPED',defaultMachine:'Fixture A',baseRevision:linked.revision};
+ const createMachine={...machineList,newMachineModels:{'NEW-SCOPED':fixtureModel.id}};
+ assert.equal((await req('state',createMachine,member)).status,403);
+ const scoped=await write(createMachine,owner);
+ const added=scoped.catalogClasses.find(n=>n.label==='NEW-SCOPED');
+ assert.equal(added.parentId,fixtureModel.id);
+ const inline=await write({type:'catalog-machines',id:part.id,names:'"Fixture A"',defaultMachine:'Fixture A',baseRevision:scoped.revision},member);
+ assert.deepEqual(inline.parts.find(p=>p.id===part.id).classIds,[fixtureTool.id]);
+ assert.deepEqual(inline.orders,beforeLinks.orders);
+ const removeClass={type:'catalog-class',op:'remove-tree',id:fixtureModel.id,baseRevision:inline.revision};
  assert.equal((await req('state',removeClass,member)).status,403);
  const withoutClass=await write(removeClass);
  assert.equal(withoutClass.parts.length,linked.parts.length);

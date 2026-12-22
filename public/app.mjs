@@ -1,4 +1,4 @@
-import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
+import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineInput,catalogMachineEditPlan,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 let state,draft=null,busy=false;
 const batchFold=new Map(), periodFold=new Map(), orderScroll=new Map();
@@ -169,14 +169,21 @@ function startCell(scope,button){
  const grid=$(scope);
  if(grid.querySelector('.cell-form'))grid.querySelector('[data-cell-cancel]').click();
  const baseRevision=state.revision,cp=customFields(state,scope).some(f=>f.id===key);
+ if(scope==='parts'&&key==='machine'){startMachineCell(td,button,row,col,baseRevision);return;}
  const valueIn=readCell(row,scope,key);
  const opts=key==='eta'?'type="date"':key==='qty'?'type="number" min="1" max="999999" step="1" required':key==='unitCents'?'inputmode="decimal" required':key==='machine'?'list="machine-list" maxlength="120"':key==='machineModel'?'list="machine-model-list" maxlength="120"':'maxlength="'+(cp?500:120)+'"';
  button.hidden=true;
  const f=document.createElement('form');f.className='cell-form';
- f.innerHTML=input(col.label,'value',valueIn??'',opts)+'<button type="submit">儲存</button><button type="button" data-cell-cancel>取消</button>';
+ const derivedModels=scope==='parts'&&key==='machineModel'?catalogModelLabels(state,row):[];
+ const note=derivedModels.length?'<div class="hint model-cell-context">分類顯示：'+esc(derivedModels.join('／'))+
+  '。這裡輸入的是本筆的手填機型；如要改實際歸類，請調整已連結的機台／模組。<button type="button" data-edit-model-paths>編輯分類關聯</button></div>':'';
+ f.innerHTML=note+input(derivedModels.length?'手填 '+col.label:col.label,'value',valueIn??'',opts)+'<button type="submit">儲存</button><button type="button" data-cell-cancel>取消</button>';
+ if(derivedModels.length)f.classList.add('model-cell-form');
  td.append(f);
  const stop=()=>{f.remove();button.hidden=false;button.focus({preventScroll:true});};
  f.querySelector('[data-cell-cancel]').onclick=stop;
+ const modelPaths=f.querySelector('[data-edit-model-paths]');
+ if(modelPaths)modelPaths.onclick=()=>{stop();editPartLinks(row.id);};
  f.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();stop();}};
  f.onsubmit=e=>{
   e.preventDefault();
@@ -187,6 +194,93 @@ function startCell(scope,button){
    ()=>msg('儲存了「'+col.label+'」。'));
  };
  f.elements.value.focus();
+}
+function startMachineCell(td,button,row,col,baseRevision){
+ const initial=catalogMachineInput(state,row), previousDefault=purchaseDefaultMachine(row);
+ const keyOf=name=>name.normalize('NFKC').toUpperCase().replace(/\s+/g,'');
+ const overrides=new Map(),newModels=new Map();
+ let defaultTouched=false, defaultKey=keyOf(previousDefault), plan=null;
+ button.hidden=true;
+ const form=document.createElement('form');form.className='cell-form machine-cell-form';
+ form.innerHTML='<label>'+esc(col.label)+'清單<textarea name="machineList" rows="2" maxlength="2000">'+esc(initial)+'</textarea></label>'+
+  '<p class="hint">可用空格、頓號、逗號或換行分隔；含空格的名稱可用雙引號包住。只改這筆料件。</p>'+
+  '<div data-machine-paths></div><label>下單預設機台<select name="machineDefault" aria-label="下單預設機台"></select></label>'+
+  '<label class="check" data-clear-machines hidden><input type="checkbox" name="clearMachines">確認清空本筆機台、關聯與預設值</label>'+
+  '<p data-machine-error role="alert" hidden></p><div class="form-actions">'+
+  '<button type="submit">儲存</button><button type="button" data-cell-cancel>取消</button></div>';
+ td.append(form);
+ const field=form.elements.machineList,select=form.elements.machineDefault,flows=form.querySelector('[data-machine-paths]'),
+  clearBox=form.querySelector('[data-clear-machines]'),clear=form.elements.clearMachines, alert=form.querySelector('[data-machine-error]');
+ const problem=message=>{alert.hidden=!message;alert.textContent=message??'';};
+ const stop=()=>{form.remove();button.hidden=false;button.focus({preventScroll:true});};
+ form.querySelector('[data-cell-cancel]').onclick=stop;
+ form.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();stop();}};
+ const selectedFor=g=>overrides.has(g.key)?overrides.get(g.key):g.planned;
+ const renderPlan=()=>{
+  problem('');
+  try{plan=catalogMachineEditPlan(state,row,field.value);}
+  catch(err){plan=null;problem(err.message);return;}
+  const {groups,models,scoped}=plan;
+  clearBox.hidden=!!groups.length||!initial;
+  if(clearBox.hidden)clear.checked=false;
+  const keys=new Set(groups.map(g=>g.key));
+  for(const key of overrides.keys())if(!keys.has(key))overrides.delete(key);
+  for(const key of newModels.keys())if(!keys.has(key))newModels.delete(key);
+  if(!defaultTouched||!keys.has(defaultKey)){
+   const old=keyOf(previousDefault);
+   if(!defaultTouched&&keys.has(old))defaultKey=old;
+   else if(!defaultTouched&&groups.length===1)defaultKey=groups[0].key;
+   else if(!keys.has(defaultKey))defaultKey='';
+  }
+  select.innerHTML=catalogOption('','不設定；下單時填寫',!defaultKey)+groups
+   .map(g=>catalogOption(g.key,g.label,g.key===defaultKey)).join('');
+  flows.innerHTML=groups.map((g,i)=>{
+   const chosen=selectedFor(g);
+   if(g.available.length){
+    const rows=g.available.map(opt=>'<label class="check"><input type="checkbox" data-machine-select="'+i+'" value="'+esc(opt.id)+'" '+
+     (chosen?.includes(opt.id)?'checked':'')+'>'+esc(opt.path)+(opt.priorIds.length?'（保留原有機台／模組關聯）':'')+'</label>').join('');
+    return '<fieldset><legend>'+esc(g.label)+(chosen===null?'：請選機型':'：機台關聯')+'</legend>'+rows+
+     '<label class="check"><input type="checkbox" data-machine-free="'+i+'" '+(Array.isArray(chosen)&&!chosen.length?'checked':'')+'>只記在本筆，不歸類</label></fieldset>';
+   }
+   if(!owner()||!models.length)return '<p class="hint">'+esc(g.label)+'：只記在本筆，不歸類</p>';
+   const selected=newModels.get(g.key)??'';
+   return '<label>'+esc(g.label)+'：放入機型（選填）<select data-create-machine="'+i+'" aria-label="'+esc(g.label+' 放入機型')+'">'+
+     catalogOption('','只記在本筆，不歸類',!selected)+models.map(n=>catalogOption(n.id,n.label+(n.id===scoped?'（本筆機型）':''),n.id===selected)).join('')+
+     '</select></label>';
+  }).join('');
+ };
+ field.oninput=renderPlan;
+ select.onchange=()=>{defaultTouched=true;defaultKey=select.value;};
+ flows.onchange=e=>{
+  const el=e.target, n=el.dataset.machineSelect ?? el.dataset.machineFree ?? el.dataset.createMachine;
+  if(n===undefined||!plan?.groups[Number(n)])return;
+  const g=plan.groups[Number(n)];
+  if(Object.hasOwn(el.dataset,'createMachine')){if(el.value)newModels.set(g.key,el.value);else newModels.delete(g.key);return;}
+  if(Object.hasOwn(el.dataset,'machineFree')){
+   overrides.set(g.key,el.checked?[]:null);
+   if(el.checked)for(const box of flows.querySelectorAll('[data-machine-select="'+n+'"]'))box.checked=false;
+  }else{
+   const ids=[...flows.querySelectorAll('[data-machine-select="'+n+'"]:checked')].map(box=>box.value);
+   overrides.set(g.key,ids.length?ids:null);
+   flows.querySelector('[data-machine-free="'+n+'"]').checked=false;
+  }
+  const legend=el.closest('fieldset')?.querySelector('legend');
+  if(legend)legend.textContent=g.label+(selectedFor(g)===null?'：請選機型':'：機台關聯');
+  problem('');
+ };
+ form.onsubmit=e=>{
+  e.preventDefault();problem('');
+  if(!plan){problem('請先修正機台清單。');return;}
+  if(!clearBox.hidden&&!clear.checked){problem('請先確認清空，本筆料件不會刪掉。');return;}
+  const pending=plan.groups.find(g=>selectedFor(g)===null);
+  if(pending){problem('請選擇「'+pending.label+'」的機型，或只記在本筆。');return;}
+  const defaultMachine=plan.groups.find(g=>g.key===select.value)?.label??'';
+  if(field.value===initial&&!overrides.size&&!newModels.size&&keyOf(defaultMachine)===keyOf(previousDefault)){stop();return;}
+  mutate({type:'catalog-machines',id:row.id,baseRevision,names:field.value,defaultMachine,
+   choices:Object.fromEntries(overrides),...(newModels.size?{newMachineModels:Object.fromEntries(newModels)}:{})},
+   ()=>msg('儲存了「'+col.label+'」。'),problem);
+ };
+ renderPlan();field.focus();
 }
 function gridOptions(scope,kind,id){
  if(!owner())return;
@@ -430,7 +524,7 @@ function hasOrderFilters(){return !!($('order-from').value||$('order-to').value|
 function render(){
  const openCount=state.orders.filter(o=>!o.received).length;
  $('counts').innerHTML=[['訂單筆數',state.orders.length],['待到料',openCount],['已到料',state.orders.length-openCount],['料號庫',state.parts.length]].map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('');
- $('machine-list').innerHTML=[...new Set(state.parts.map(p=>p.machine).concat(state.orders.map(o=>o.machine)))].map(x=>'<option value="'+esc(x)+'">').join('');
+ $('machine-list').innerHTML=[...new Set(state.parts.flatMap(p=>[p.machine,...catalogMachineLabels(state,p)]).concat(state.orders.map(o=>o.machine)).filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('');
  $('machine-model-list').innerHTML=[...new Set([...catalogClasses(state).filter(c=>c.kind==='model').map(c=>c.label),...state.orders.map(o=>o.machineModel),...state.parts.map(p=>p.machineModel)].filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('');
  const codes=new Map();
  for(const p of state.parts)for(const k of ['vendor','internal'])if(p[k]){
@@ -451,7 +545,7 @@ function render(){
  renderTable([],'orders',{groups:filterOrderBatches(state,{from,to,query,orderArrival:arrival}),filtering:!!(from||to||query.trim()||arrival!=='all')});
  const partQuery=$('part-search').value;
  const fuzzy=new Set(catalogOffers(state,partQuery,state.parts.length).map(o=>o.id));
- const ps=state.parts.filter(p=>catalogInClass(state,p,catalogSelection)&&(!partQuery||fuzzy.has(p.id)||matching([p.name,p.compatibilityNote,p.machineModel,p.machine,p.vendor,p.internal,...catalogPathsForPart(state,p).flatMap(path=>path.map(n=>n.label)),...Object.values(p.custom??{})],partQuery)));
+ const ps=state.parts.filter(p=>catalogInClass(state,p,catalogSelection)&&(!partQuery||fuzzy.has(p.id)||matching([p.name,p.compatibilityNote,p.machineModel,p.machine,p.vendor,p.internal,...catalogMachineLabels(state,p),...catalogPathsForPart(state,p).flatMap(path=>path.map(n=>n.label)),...Object.values(p.custom??{})],partQuery)));
  renderCatalogTree();
  renderTable(ps,'parts');
 }
