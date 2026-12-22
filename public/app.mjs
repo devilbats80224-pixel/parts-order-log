@@ -561,10 +561,10 @@ function render(){
 async function refresh(){const r=await fetch('/api/state');if(!r.ok)throw Error('無法讀取訂單。');state=await r.json();render();}
 async function mutate(a,then,presentError){
  if(busy)return; busy=true;msg('');
- if(!await webRelease.check({force:true})){busy=false;return;}
  const locked=[...document.querySelectorAll('input[data-arrival]:not(:disabled), #editor button:not(:disabled), .cell-form button:not(:disabled), .grid-controls button:not(:disabled), #orders-draft button:not(:disabled), #parts-draft button:not(:disabled)')];
  locked.forEach(el=>el.disabled=true);
  try{
+  if(!await webRelease.check({force:true}))return;
   const r=await fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)});
   const out=await r.json();if(!r.ok)throw Error(out.error||'儲存失敗。');
   state=out;render();busy=false;then?.();
