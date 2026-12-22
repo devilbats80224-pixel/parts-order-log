@@ -48,6 +48,11 @@ try{
   p.setDefaultTimeout(8000);
   await p.goto(base);
   await p.getByRole('button',{name:'料號庫',exact:true}).waitFor();
+  await p.waitForFunction(()=>document.documentElement.dataset.partsRole==='local');
+ };
+ const expectRelease=async(p,hash)=>{
+  await p.waitForFunction(expected=>document.documentElement.dataset.webRelease===expected,hash);
+  assert.equal(await p.locator('html').getAttribute('data-web-release'),hash);
  };
  const editing=await ctx.newPage(), idle=await ctx.newPage(), card=await ctx.newPage(), excel=await ctx.newPage();
  await Promise.all([authenticated(editing),authenticated(idle),authenticated(card),authenticated(excel)]);
@@ -60,7 +65,7 @@ try{
  const cardDraft=card.locator('#orders-draft textarea[name=batchNote]');
  await cardDraft.fill('未送出的訂單備註');
  const machine=p=>p.locator('#parts [data-part-id="sample-a"]').getByRole('button',{name:'編輯 機台',exact:true});
- assert.equal(await editing.locator('html').getAttribute('data-web-release'),earlier);
+ await expectRelease(editing,earlier);
  const src='未儲存的本機草稿';
  await editing.evaluate(()=>localStorage.setItem('existing-local-setting','retain'));
  await editing.getByRole('button',{name:'料號庫',exact:true}).tap();
@@ -87,12 +92,12 @@ try{
  await editing.locator('.machine-cell-form').getByRole('button',{name:'儲存',exact:true}).tap();
  assert.deepEqual(await(await fetch(base+'/api/state')).json(),before);
  assert.equal(await box.inputValue(),src);
- assert.equal(await editing.locator('html').getAttribute('data-web-release'),earlier);
+ await expectRelease(editing,earlier);
  const opened=ctx.waitForEvent('page');
  await editing.getByRole('link',{name:'在新分頁開新版',exact:true}).tap();
  const fresh=await opened;
  await fresh.getByRole('button',{name:'料號庫',exact:true}).waitFor();
- assert.equal(await fresh.locator('html').getAttribute('data-web-release'),current);
+ await expectRelease(fresh,current);
  assert.match(new URL(fresh.url()).search,/^\?v=[0-9a-f]{64}$/);
  assert.equal(await fresh.evaluate(()=>localStorage.getItem('existing-local-setting')),'retain');
  assert.equal((await ctx.cookies(base)).find(c=>c.name==='release-fixture-session').value,'stay');
@@ -118,7 +123,7 @@ try{
  await idle.getByRole('button',{name:'重新載入新版',exact:true}).waitFor();
  await idle.getByRole('button',{name:'重新載入新版',exact:true}).tap();
  await idle.getByText('網頁版本 '+current.slice(0,10),{exact:true}).waitFor();
- assert.equal(await idle.locator('html').getAttribute('data-web-release'),current);
+ await expectRelease(idle,current);
  // The stable unversioned direct asset roots and older bookmarked entry stay reachable.
  for(const path of ['/index.html','/app.mjs','/model.mjs','/style.css'])assert.equal((await fetch(base+path)).status,200);
  if(process.env.PARTS_VERIFY_LEGACY_RELEASE_ROOT){
