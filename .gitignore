@@ -11,3 +11,5 @@ private/
 .vercel/
 
 public/vendor/
+
+dist/

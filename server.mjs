@@ -1,14 +1,12 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { defaultSiteRoot,sendWebAsset } from './static-web.mjs';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { fresh,save } from './public/model.mjs';
-const assets={'/':['index.html','text/html; charset=utf-8'],'/app.mjs':['app.mjs','text/javascript; charset=utf-8'],'/sharing.mjs':['sharing.mjs','text/javascript; charset=utf-8'],'/model.mjs':['model.mjs','text/javascript; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8']};
-for(const name of ['material-import.mjs','material-ui.mjs','xlsx-reader.mjs','vendor/fflate.mjs'])assets['/'+name]=[name,'text/javascript; charset=utf-8'];
 const reply=(res,status,body)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
-export function app(path){
+export function app(path,{siteRoot=()=>defaultSiteRoot}={}){
  if(path!==':memory:')mkdirSync(dirname(path),{recursive:true,mode:0o700});
  const db=new DatabaseSync(path);
  db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL)');
@@ -40,10 +38,9 @@ export function app(path){
     }catch(error){db.exec('ROLLBACK');throw error;}
    }catch(e){return reply(res,422,{error:e instanceof SyntaxError?'資料格式不正確。':(e.code?'儲存失敗，請稍後再試。':e.message)});}
   }
-  const file=Object.hasOwn(assets,url.pathname)?assets[url.pathname]:null;
-  if(req.method!=='GET'||!file)return reply(res,404,{error:'找不到此頁。'});
-  try {res.writeHead(200,{'content-type':file[1]});res.end(await readFile(new URL('./public/'+file[0],import.meta.url)));}
-  catch {res.end();}
+  try{if(await sendWebAsset(req,res,url.pathname,siteRoot(),{fallback:true}))return;}
+  catch{return reply(res,500,{error:'無法開啟網頁檔案。'});}
+  return reply(res,404,{error:'找不到此頁。'});
  });
  server.once('close',()=>db.close());return server;
 }

@@ -43,11 +43,21 @@ jobs:
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
+      - name: Read exact former stable URL bundle for migration test
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/content-version-catalog-web'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 5980e16b57d37ab932b1cc3221f1aca72f7caee1
+          old="$RUNNER_TEMP/parts-unversioned-fixture"
+          mkdir -p "$old"
+          for f in index.html app.mjs model.mjs sharing.mjs style.css; do git show "FETCH_HEAD:public/$f" > "$old/$f"; done
+          echo "PARTS_VERIFY_LEGACY_RELEASE_ROOT=$old" >> "$GITHUB_ENV"
       - name: Mobile browser order workflow
         run: |
           set -o pipefail
-          (node browser/calendar.mjs && node browser/catalog-machines.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
-            printf '### Failed: Mobile browser order workflow\nExpected: 320px iPhone-style dates, collapse and per-order headers work; mobile and desktop machine edits keep scoped links/defaults, and Chrome preserves edits, totals and import.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          (node browser/release-freshness.mjs && node browser/calendar.mjs && node browser/catalog-machines.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
+            printf '### Failed: Mobile browser order workflow\nExpected: Mobile release refresh preserves drafts and sessions, iPhone-style dates/headers work, machine edits retain scoped links/defaults, and existing edits, totals and imports pass.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
             head -100 /tmp/parts-browser.log >> "$GITHUB_STEP_SUMMARY"
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
