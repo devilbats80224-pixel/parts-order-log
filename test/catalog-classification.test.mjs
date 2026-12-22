@@ -123,3 +123,20 @@ test('same-line machine lists, explicit links and default purchase machine stay 
  save(s,{type:'create',rows:[{partId:'sample-a',qty:1}]});
  assert.equal(s.orders[0].machine,'FIX-A1');
 });
+
+
+test('explicit candidate selection and shared compatibility note preserve existing parts and purchase data',()=>{
+ const s=m.fresh(),a=node(s,'model','Model A'),b=node(s,'model','Model B');
+ const ta=node(s,'machine','FIX-A1',a.id),tb=node(s,'machine','FIX-B1',b.id);
+ save(s,{type:'edit-catalog-row',id:'sample-a',patch:{machine:'FIX-A2',machineModel:'Model A'}});
+ save(s,{type:'edit-catalog-row',id:'sample-b',patch:{machine:'FIX-B2',machineModel:'Model B'}});
+ const before=structuredClone(s);
+ assert.deepEqual(m.catalogMachineCandidates(s,a.id).filter(v=>v.label.startsWith('FIX')).map(v=>v.label),['FIX-A1','FIX-A2']);
+ assert.deepEqual(s,before);
+ const ma=node(s,'module','Preclean',ta.id),mb=node(s,'module','Preclean',tb.id);
+ save(s,{type:'catalog-links',id:'sample-a',mode:'replace',classIds:[ma.id,mb.id],compatibilityNote:'合成：需相同模組'});
+ assert.equal(s.parts[0].compatibilityNote,'合成：需相同模組');
+ assert.equal(m.catalogPath(s,ma.id)[1].id,ta.id);assert.equal(m.catalogPath(s,mb.id)[1].id,tb.id);
+ save(s,{type:'catalog-links',id:'sample-a',mode:'add',classIds:[ta.id]});
+ assert.equal(s.parts[0].compatibilityNote,'合成：需相同模組');
+});
