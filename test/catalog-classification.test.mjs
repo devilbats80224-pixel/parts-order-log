@@ -63,3 +63,46 @@ test('flexible suggestions never loosen exact Excel matching or merge different 
  assert.deepEqual(closeButNotExact.candidates,[]);
  assert.throws(()=>save(s,{type:'create',rows:[{partId:a.id,qty:1,key:'00123'}]}),/不符/);
 });
+
+test('typing a known machine gives old and new unlinked rows the same model and category without editing records',async()=>{
+ const {catalogInClass,catalogModelLabels}=await import('../public/model.mjs');
+ const s={catalogClasses:[
+  {id:'m1',kind:'model',label:'Model A',parentId:''},
+  {id:'t1',kind:'machine',label:'FIX-TOOL-1',parentId:'m1'},
+  {id:'t2',kind:'machine',label:'FIX-TOOL-2',parentId:'m1'},
+  {id:'sub',kind:'module',label:'Module',parentId:'t2'},
+ ],parts:[{id:'linked',machine:'FIX-TOOL-1',classIds:['t1','t2']},{id:'typed',machine:'  ＦＩＸ-ＴＯＯＬ-２ '}],orders:[]};
+ const before=structuredClone(s);
+ assert.deepEqual(catalogModelLabels(s,s.parts[1]),['Model A']);
+ assert.equal(s.parts.filter(p=>catalogInClass(s,p,'m1')).length,2);
+ assert.equal(s.parts.filter(p=>catalogInClass(s,p,'t2')).length,2);
+ assert.equal(catalogInClass(s,s.parts[1],'sub'),false);
+ assert.equal(catalogInClass(s,s.parts[1],'unclassified'),false);
+ assert.deepEqual(s,before);
+ s.catalogClasses.push({id:'m2',kind:'model',label:'Model B',parentId:''},{id:'repeat',kind:'machine',label:'FIX-TOOL-2',parentId:'m2'});
+ assert.equal(catalogInClass(s,s.parts[1],'unclassified'),true);
+ assert.equal(catalogInClass(s,{...s.parts[1],machineModel:'Model B'},'repeat'),true);
+ assert.equal(catalogInClass(s,s.parts[0],'repeat'),false);
+});
+
+test('removing a linked category tree detaches just that branch, and explicit uncheck stays off',()=>{
+ const s=m.fresh();
+ const first=node(s,'model','Model A'), second=node(s,'model','Model B');
+ const ta=node(s,'machine','FIX-TOOL-A',first.id), tb=node(s,'machine','FIX-TOOL-B',second.id);
+ const ma=node(s,'module','Module A',ta.id);
+ save(s,{type:'edit-catalog-row',id:'sample-a',patch:{machine:'FIX-TOOL-A'}});
+ save(s,{type:'catalog-links',id:'sample-a',mode:'replace',classIds:[]});
+ assert.equal(m.catalogInClass(s,s.parts[0],ta.id),false);
+ save(s,{type:'catalog-links',id:'sample-a',mode:'automatic'});
+ assert.equal(m.catalogInClass(s,s.parts[0],ta.id),true);
+ save(s,{type:'catalog-links',id:'sample-a',mode:'replace',classIds:[ma.id,tb.id]});
+ save(s,{type:'catalog-links',id:'sample-b',mode:'replace',classIds:[ma.id]});
+ save(s,{type:'row-remove',scope:'parts',id:'sample-b'});
+ save(s,{type:'create',rows:[{partId:'sample-a',qty:1}]});
+ const before=structuredClone(s.orders);
+ save(s,{type:'catalog-class',op:'remove-tree',id:first.id});
+ assert.deepEqual(s.catalogClasses.map(n=>n.id),[second.id,tb.id]);
+ assert.deepEqual(s.parts.find(p=>p.id==='sample-a').classIds,[tb.id]);
+ assert.deepEqual(s.removedParts.find(e=>e.record.id==='sample-b').record.classIds,[]);
+ assert.deepEqual(s.orders,before);
+});
