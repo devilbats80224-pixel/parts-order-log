@@ -52,7 +52,16 @@ const details=(s,v)=>({eta:date(v.eta),mr:str(v.mr),po:str(v.po),received:v.rece
 export const activeOrders=s=>s.orders;
 export const activeParts=s=>s.parts;
 export const orderGroupId=o=>o.batchId??o.id;
-export const orderReference=o=>'訂單列 '+o.id.replaceAll('-','').slice(-12).toUpperCase();
+const referenceTail=id=>id.replaceAll('-','').slice(-12).toUpperCase();
+export const orderReference=o=>'訂單列 '+referenceTail(o.id);
+export const orderBatchReference=id=>'批次 '+referenceTail(id);
+const taipeiTime=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const storedTime=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(v)&&Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
+export function formatOpenedAt(value){
+ const iso=storedTime(value);if(!iso)return '時間未記錄';
+ const f=Object.fromEntries(taipeiTime.formatToParts(new Date(iso)).map(p=>[p.type,p.value]));
+ return f.year+'-'+f.month+'-'+f.day+' '+f.hour+':'+f.minute;
+}
 export function hiddenColumns(s,scope='orders'){return s.hiddenColumns?.[scope]??[];}
 export function visibleLayout(s,scope='orders'){
  const hidden=new Set(hiddenColumns(s,scope));
@@ -64,16 +73,43 @@ function totalFor(qty,cents){
  return result;
 }
 export function orderBatches(s){
- const groups=new Map();
+ const groups=new Map(), anchored=new Map();
+ const addOpening=(g,o)=>{
+  if(Object.hasOwn(o,'batchOpenedAt')){
+   const t=storedTime(o.batchOpenedAt), old=anchored.get(g.id);
+   if(t&&(!old||t<old))anchored.set(g.id,t);
+  }else{
+   const t=storedTime(o.createdAt);
+   if(t&&(!g.openedAt||t<g.openedAt))g.openedAt=t;
+  }
+ };
  for(const o of activeOrders(s)){
   const key=orderGroupId(o);
   let g=groups.get(key);
-  if(!g){g={id:key,rows:[],totalCents:0};groups.set(key,g);}
+  if(!g){g={id:key,rows:[],totalCents:0,openedAt:null};groups.set(key,g);}
+  addOpening(g,o);
   g.rows.push(o);
   g.totalCents+=totalFor(o.qty,o.unitCents);
   if(!Number.isSafeInteger(g.totalCents))throw Error('整張訂單總價超過可精確處理的範圍。');
  }
+ for(const {record} of s.removedOrders??[]){const g=groups.get(orderGroupId(record));if(g)addOpening(g,record);}
+ for(const [id,t] of anchored)groups.get(id).openedAt=t;
  return [...groups.values()];
+}
+export function filterOrderBatches(s,{from='',to='',query='',arrival='all'}={}){
+ const keywords=norm(query).split(/\s+/).filter(Boolean);
+ if(from&&to&&from>to)return [];
+ return orderBatches(s).sort((a,b)=>(b.openedAt??'').localeCompare(a.openedAt??'')).flatMap(g=>{
+  const time=formatOpenedAt(g.openedAt), day=g.openedAt?time.slice(0,10):'';
+  if((from&&(!day||day<from))||(to&&(!day||day>to)))return [];
+  const visibleRows=g.rows.filter(o=>{
+   if(arrival!=='all'&&o.received!==(arrival==='received'))return false;
+   const searchable=[o.name,o.machine,o.vendor,o.internal,o.mr,o.po,orderReference(o),orderBatchReference(g.id),
+    time,...Object.values(o.custom??{})].join(' ').normalize('NFKC').toUpperCase();
+   return keywords.every(k=>searchable.includes(k));
+  });
+  return visibleRows.length?[{...g,visibleRows}]:[];
+ });
 }
 function setOrders(s,orders){orderBatches({orders});s.orders=orders;}
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -271,6 +307,7 @@ export function save(s,a){
    const append=Object.hasOwn(a,'batchId');
    if(append&&(typeof a.batchId!=='string'||!s.orders.some(o=>orderGroupId(o)===a.batchId)))throw Error('找不到要加列的訂單。');
    const batchId=append?a.batchId:id();
+   const batchOpenedAt=append?orderBatches(s).find(g=>g.id===batchId).openedAt:now;
    const rows=a.rows.map(v=>{
     const p=s.parts.find(x=>x.id===v.partId);
     if(!p)throw Error('找不到料號，請先加入料號庫。');
@@ -278,19 +315,22 @@ export function save(s,a){
     if(Object.hasOwn(v,'offerRevision')&&(v.offerRevision?.cents!==p.cents||v.offerRevision?.machine!==p.machine||v.offerRevision?.vendor!==p.vendor||v.offerRevision?.internal!==p.internal||v.offerRevision?.name!==p.name))
       throw Error('另一個人已更新這筆供應料件，請重新載入並確認價格。');
     const qty=qtyFor(v.qty);
-    return {id:id(),batchId,version:1,createdAt:now,updatedAt:now,partId:p.id,machine:str(v.machine)||p.machine,
+    return {id:id(),batchId,batchOpenedAt,version:1,createdAt:now,updatedAt:now,partId:p.id,machine:str(v.machine)||p.machine,
       name:p.name,vendor:p.vendor,internal:p.internal,qty,unitCents:p.cents,totalCents:totalFor(qty,p.cents),...details(s,v)};
    });
    setOrders(s,[...rows.reverse(),...s.orders]);
  }else if(a.type==='material-import'){
    if(!Array.isArray(a.rows)||!a.rows.length||a.rows.length>150)throw Error('匯入資料須為 1 至 150 筆訂單。');
    const index=new Map(s.orders.map((o,i)=>[o.id,i]));
+   const scoped=Object.hasOwn(a,'batchId');
+   if(scoped&&(typeof a.batchId!=='string'||!s.orders.some(o=>orderGroupId(o)===a.batchId)))throw Error('找不到指定批次的訂單。');
    const changes=new Map();
    const customIds=new Set(s.fields.map(f=>f.id));
    const now=new Date().toISOString();
    for(const row of a.rows){
     if(!row||typeof row!=='object'||!index.has(row.id))throw Error('匯入時找不到原訂單。');
     const i=index.get(row.id), o=s.orders[i];
+    if(scoped&&orderGroupId(o)!==a.batchId)throw Error('匯入資料不在指定批次內。');
     if(changes.has(i))throw Error('同一筆訂單不得重複匯入。');
     if(o.version!==row.version)throw Error('訂單版本已變更，請重新整理再匯入。');
     if(!matchesPartKey(o,row.part))

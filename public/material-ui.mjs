@@ -1,9 +1,12 @@
 import {chooseHeader,previewRows,propose,MAX_IMPORT_ROWS} from './material-import.mjs';
-import {layout,orderReference} from './model.mjs';
+import {layout,orderReference,orderBatches,orderBatchReference,formatOpenedAt} from './model.mjs';
 
-export function materialSheet({state,open,close,fail,msg,mutate,editor,esc}){
+export function materialSheet({state,open,close,fail,msg,mutate,editor,esc,batchId:initialBatchId=''}){
  let workbook, activeFile=0;
  let rows=[], mapping={}, header=0, review=[], sheet=0;
+ const groups=orderBatches(state);
+ let batchId=initialBatchId;
+ const batchName=g=>orderBatchReference(g.id)+'｜'+formatOpenedAt(g.openedAt)+'｜'+g.rows.length+' 筆';
  const host=()=>editor.querySelector('#material-content');
  const cols=layout(state), labels=new Map(cols.map(c=>[c.id,c.label]));
  const customIds=new Set(state.fields.map(x=>x.id));
@@ -22,7 +25,9 @@ export function materialSheet({state,open,close,fail,msg,mutate,editor,esc}){
   const sheetSelect=sources.length>1?picker('工作表','material-sheet',sources.map((v,i)=>opt(i,v,i===sheet)).join('')):'';
   const headings=rows.slice(0,25).map((r,i)=>opt(i,'第 '+r.line+' 列｜'+r.cells.map(display).filter(Boolean).join('、').slice(0,90),i===header)).join('');
   const fields=defs.map(([f,n])=>'<label>'+esc(n)+'<select data-map="'+esc(f)+'">'+opt('','不帶入',mapping[f]===undefined)+cols.map(([i,v])=>opt(i,v,mapping[f]===i)).join('')+'</select></label>').join('');
-  host().innerHTML=sheetSelect+picker('標題在哪一列','material-heading',headings)+'<div class="form-grid material-grid">'+fields+'</div><p class="hint">選好從 Excel 哪一欄帶入。交期請用 YYYY-MM-DD；有前導 0 的單號或料號建議在 Excel 設為文字。</p><button type="button" class="primary" id="material-review">預覽帶入內容</button>';
+  const batches=opt('','不限批次（逐列核對）',!batchId)+groups.map(g=>opt(g.id,batchName(g),g.id===batchId)).join('');
+  host().innerHTML=picker('只帶入哪一批訂單','material-batch',batches)+sheetSelect+picker('標題在哪一列','material-heading',headings)+'<div class="form-grid material-grid">'+fields+'</div><p class="hint">選好從 Excel 哪一欄帶入。交期請用 YYYY-MM-DD；有前導 0 的單號或料號建議在 Excel 設為文字。</p><button type="button" class="primary" id="material-review">預覽帶入內容</button>';
+  editor.querySelector('#material-batch').onchange=e=>{batchId=e.target.value;review=[];};
   editor.querySelector('#material-sheet')?.addEventListener('change',e=>showSheet(Number(e.target.value)));
   editor.querySelector('#material-heading').onchange=e=>{header=Number(e.target.value);mapping={};mappingPanel();};
   host().querySelectorAll('[data-map]').forEach(el=>el.onchange=e=>{
@@ -36,20 +41,20 @@ export function materialSheet({state,open,close,fail,msg,mutate,editor,esc}){
    const relevant=rows.slice(header+1).filter(r=>source.some(col=>r.cells[col]!==undefined&&r.cells[col]!==''));
    if(!relevant.length)return fail('標題下方找不到可以帶入的資料。');
    if(relevant.length>MAX_IMPORT_ROWS)return fail('每次最多匯入 150 筆，請拆檔。');
-   review=previewRows(relevant,mapping,state.orders).map(r=>({...r,selected:!!r.orderId&&!propose(r,r.orderId).error}));
+   review=previewRows(relevant,mapping,state.orders,batchId).map(r=>({...r,selected:!!r.orderId&&!propose(r,r.orderId).error}));
    const e=editor.querySelector('#form-error');if(e)e.hidden=true;
    reviewPanel();
   };
  };
- const orderName=(o)=>[o.machine,o.name,o.vendor&&'廠商料號 '+o.vendor,o.internal&&'台積料號 '+o.internal,o.createdAt?.slice(0,10),o.qty+' 件',o.mr&&'MR '+o.mr,o.po&&'PO '+o.po,orderReference(o)].filter(Boolean).join('｜');
+ const orderName=(o)=>[o.machine,o.name,o.vendor&&'廠商料號 '+o.vendor,o.internal&&'台積料號 '+o.internal,formatOpenedAt(o.createdAt),o.qty+' 件',o.mr&&'MR '+o.mr,o.po&&'PO '+o.po,orderReference(o)].filter(Boolean).join('｜');
  const reviewPanel=()=>{
-  host().innerHTML='<p class="hint">可改預覽內容或取消勾選。找不到料號不會新增訂單，同料號有多筆請自己選；原本已有不同內容也不會被蓋掉。</p>'+
+  host().innerHTML=(batchId?'<p data-material-scope>只帶入：'+esc(batchName(groups.find(g=>g.id===batchId)))+'</p>':'')+'<p class="hint">可改預覽內容或取消勾選。找不到料號不會新增訂單，同料號有多筆請自己選；原本已有不同內容也不會被蓋掉。</p>'+
    review.map((r,i)=>{
     const labels=defs.filter(([f])=>Object.hasOwn(r.values,f)).map(([f,n])=>'<label>'+esc(n)+'<input data-material-value="'+esc(f)+'" value="'+esc(r.values[f])+'" maxlength="'+(f.startsWith('custom:')?500:120)+'"'+(f==='eta'?' placeholder="YYYY-MM-DD"':'')+'></label>').join('');
     return '<fieldset data-material-row="'+i+'"><legend>Excel 第 '+r.line+' 列</legend><p>'+esc(r.part||'沒有可用料號')+(r.name?'｜'+esc(r.name):'')+'</p>'+
      (r.ignored?'<p class="hint">公式或無法安全辨識的格式已略過，可在此手動補值。</p>':'')+
      (r.candidates.length>1?'<label>請選對應訂單<select data-material-order>'+opt('','暫不帶入',!r.orderId)+r.candidates.map(o=>opt(o.id,orderName(o),r.orderId===o.id)).join('')+'</select></label>':
-      r.candidates.length===1?'<p class="hint">'+esc(orderName(r.candidates[0]))+'</p>':'<p class="hint">'+(r.many?'這個料號符合超過 100 筆訂單，請直接到訂單列表編輯。':'找不到料號相符的訂單。')+'</p>')+
+      r.candidates.length===1?'<p class="hint">'+esc(orderName(r.candidates[0]))+'</p>':'<p class="hint">'+(r.many?'這個料號符合超過 100 筆訂單，請直接到訂單列表編輯。':(batchId?'這一批沒有相符料號。':'找不到料號相符的訂單。'))+'</p>')+
      (r.candidates.length?'<div class="form-grid">'+labels+'</div>':'')+
      '<label class="check"><input type="checkbox" data-material-include '+(r.selected?'checked':'')+' '+(!r.candidates.length?'disabled':'')+'> 帶入第 '+r.line+' 列</label><p class="hint" data-material-status></p></fieldset>';
    }).join('')+
@@ -77,7 +82,7 @@ export function materialSheet({state,open,close,fail,msg,mutate,editor,esc}){
    const invalid=updates.findIndex(x=>x.error);
    if(invalid>=0)return fail('第 '+chosen[invalid].line+' 列：'+updates[invalid].error);
    if(new Set(updates.map(r=>r.id)).size!==updates.length)return fail('有兩列對到同一筆訂單，請保留其中一列。');
-   mutate({type:'material-import',rows:updates},()=>{close();msg('已帶入 '+updates.length+' 筆訂單。');});
+   mutate({type:'material-import',rows:updates,...(batchId?{batchId}:{})},()=>{close();msg('已帶入 '+updates.length+' 筆訂單。');});
   };
  };
  const showSheet=(index)=>{
