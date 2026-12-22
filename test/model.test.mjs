@@ -41,7 +41,7 @@ test('all column aliases and ordering persist without rewriting identifiers or v
  save(s,{type:'create',rows:[{partId:p.id,qty:'2',custom:{[id]:'甲'}}]});
  const before=structuredClone({orders:s.orders,parts:s.parts,fields:s.fields});
  const expected=layout(s);
- assert.deepEqual(expected.slice(2,4).map(x=>x.label),['廠商料號','台積料號']);
+ assert.deepEqual(expected.slice(3,5).map(x=>x.label),['廠商料號','台積料號']);
  const changed=[...expected.slice(2),...expected.slice(0,2)].map(x=>
   x.id==='vendor'?{...x,label:'供應商編碼'}:x.id===id?{...x,label:'請購負責人'}:x);
  save(s,{type:'column-layout',expected,columns:changed});

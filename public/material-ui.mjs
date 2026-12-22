@@ -1,12 +1,12 @@
 import {chooseHeader,previewRows,propose,MAX_IMPORT_ROWS} from './material-import.mjs';
-import {layout,orderReference,orderBatches,orderBatchReference,formatOpenedAt} from './model.mjs';
+import {layout,orderReference,numberedOrderBatches,orderNumberLabel,formatOpenedAt} from './model.mjs';
 
 export function materialSheet({state,open,close,fail,msg,mutate,editor,esc,batchId:initialBatchId=''}){
  let workbook, activeFile=0;
  let rows=[], mapping={}, header=0, review=[], sheet=0;
- const groups=orderBatches(state);
+ const groups=numberedOrderBatches(state).reverse();
  let batchId=initialBatchId;
- const batchName=g=>orderBatchReference(g.id)+'｜'+formatOpenedAt(g.openedAt)+'｜'+g.rows.length+' 筆';
+ const batchName=g=>orderNumberLabel(g.number)+'｜'+formatOpenedAt(g.openedAt)+'｜'+g.rows.length+' 筆';
  const host=()=>editor.querySelector('#material-content');
  const cols=layout(state), labels=new Map(cols.map(c=>[c.id,c.label]));
  const customIds=new Set(state.fields.map(x=>x.id));
@@ -25,8 +25,8 @@ export function materialSheet({state,open,close,fail,msg,mutate,editor,esc,batch
   const sheetSelect=sources.length>1?picker('工作表','material-sheet',sources.map((v,i)=>opt(i,v,i===sheet)).join('')):'';
   const headings=rows.slice(0,25).map((r,i)=>opt(i,'第 '+r.line+' 列｜'+r.cells.map(display).filter(Boolean).join('、').slice(0,90),i===header)).join('');
   const fields=defs.map(([f,n])=>'<label>'+esc(n)+'<select data-map="'+esc(f)+'">'+opt('','不帶入',mapping[f]===undefined)+cols.map(([i,v])=>opt(i,v,mapping[f]===i)).join('')+'</select></label>').join('');
-  const batches=opt('','不限批次（逐列核對）',!batchId)+groups.map(g=>opt(g.id,batchName(g),g.id===batchId)).join('');
-  host().innerHTML=picker('只帶入哪一批訂單','material-batch',batches)+sheetSelect+picker('標題在哪一列','material-heading',headings)+'<div class="form-grid material-grid">'+fields+'</div><p class="hint">選好從 Excel 哪一欄帶入。交期請用 YYYY-MM-DD；有前導 0 的單號或料號建議在 Excel 設為文字。</p><button type="button" class="primary" id="material-review">預覽帶入內容</button>';
+  const batches=opt('','不限訂單（逐列核對）',!batchId)+groups.map(g=>opt(g.id,batchName(g),g.id===batchId)).join('');
+  host().innerHTML=picker('只帶入哪張訂單','material-batch',batches)+sheetSelect+picker('標題在哪一列','material-heading',headings)+'<div class="form-grid material-grid">'+fields+'</div><p class="hint">選好從 Excel 哪一欄帶入。交期請用 YYYY-MM-DD；有前導 0 的單號或料號建議在 Excel 設為文字。</p><button type="button" class="primary" id="material-review">預覽帶入內容</button>';
   editor.querySelector('#material-batch').onchange=e=>{batchId=e.target.value;review=[];};
   editor.querySelector('#material-sheet')?.addEventListener('change',e=>showSheet(Number(e.target.value)));
   editor.querySelector('#material-heading').onchange=e=>{header=Number(e.target.value);mapping={};mappingPanel();};

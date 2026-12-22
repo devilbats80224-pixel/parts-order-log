@@ -27,12 +27,12 @@ jobs:
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - name: Mobile browser order workflow
         run: |
           set -o pipefail
-          node browser/verify.mjs 2>&1 | tee /tmp/parts-browser.log || {
-            printf '### Failed: Mobile browser order workflow\nExpected: lookup, override, batch totals, custom field, follow-up, arrival highlight and cross-tab read all work.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          (node browser/calendar.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
+            printf '### Failed: Mobile browser order workflow\nExpected: 320px iPhone-style WebKit dates, calendar collapse and per-order headers work; Chrome preserves existing edits, totals, and import.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
             head -100 /tmp/parts-browser.log >> "$GITHUB_STEP_SUMMARY"
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1

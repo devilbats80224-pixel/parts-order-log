@@ -2,7 +2,7 @@ const str=(v,max=120)=>String(v??'').trim().slice(0,max);
 const norm=v=>str(v).normalize('NFKC').toUpperCase();
 const id=()=>globalThis.crypto.randomUUID();
 const BASE=Object.freeze(Object.fromEntries([
- ['machine','機台'],['name','品名'],['vendor','廠商料號'],['internal','台積料號'],
+ ['machineModel','機型'],['machine','機台'],['name','品名'],['vendor','廠商料號'],['internal','台積料號'],
  ['qty','數量'],['unitCents','單價'],['totalCents','總價'],['eta','預計交期'],
  ['mr','MR 單號'],['po','PO 單號'],['received','已到料']
 ]));
@@ -17,6 +17,7 @@ export function layout(s,scope='orders'){
   if(!fallback.has(c.id))continue;
   result.push({id:c.id,label:c.label});fallback.delete(c.id);
  }
+ if(scope==='orders'&&fallback.has('machineModel')){result.unshift({id:'machineModel',label:fallback.get('machineModel')});fallback.delete('machineModel');}
  for(const [id,label] of fallback)result.push({id,label});
  return result;
 }
@@ -96,15 +97,37 @@ export function orderBatches(s){
  for(const [id,t] of anchored)groups.get(id).openedAt=t;
  return [...groups.values()];
 }
+// User-facing order numbers are computed once from all orders, never from filtered results.
+export function numberedOrderBatches(s){
+ const all=orderBatches(s).reverse().sort((a,b)=>(a.openedAt??'').localeCompare(b.openedAt??''));
+ return all.map((g,i)=>({...g,number:i+1}));
+}
+export const orderNumberLabel=n=>'第 '+n+' 單';
+export function orderPeriods(groups){
+ const years=new Map();
+ for(const g of groups){
+  const stamp=formatOpenedAt(g.openedAt);
+  const year=g.openedAt?stamp.slice(0,4):'unknown',month=g.openedAt?stamp.slice(0,7):'unknown',
+   day=g.openedAt?stamp.slice(0,10):'unknown';
+  if(!years.has(year))years.set(year,{id:'y:'+year,label:year==='unknown'?'時間未記錄':year+' 年',months:new Map(),count:0});
+  const y=years.get(year);y.count++;
+  if(!y.months.has(month))y.months.set(month,{id:'m:'+month,label:month==='unknown'?'月份未記錄':Number(month.slice(-2))+' 月',days:new Map(),count:0});
+  const m=y.months.get(month);m.count++;
+  if(!m.days.has(day))m.days.set(day,{id:'d:'+day,label:day==='unknown'?'日期未記錄':Number(day.slice(-2))+' 日',groups:[]});
+  m.days.get(day).groups.push(g);
+ }
+ return [...years.values()];
+}
 export function filterOrderBatches(s,{from='',to='',query='',arrival='all'}={}){
- const keywords=norm(query).split(/\s+/).filter(Boolean);
+ const clean=norm(query).replace(/第\s*(\d+)\s*單/g,'第$1單');
+ const keywords=clean.split(/\s+/).filter(Boolean);
  if(from&&to&&from>to)return [];
- return orderBatches(s).sort((a,b)=>(b.openedAt??'').localeCompare(a.openedAt??'')).flatMap(g=>{
+ return numberedOrderBatches(s).reverse().flatMap(g=>{
   const time=formatOpenedAt(g.openedAt), day=g.openedAt?time.slice(0,10):'';
   if((from&&(!day||day<from))||(to&&(!day||day>to)))return [];
   const visibleRows=g.rows.filter(o=>{
    if(arrival!=='all'&&o.received!==(arrival==='received'))return false;
-   const searchable=[o.name,o.machine,o.vendor,o.internal,o.mr,o.po,orderReference(o),orderBatchReference(g.id),
+   const searchable=[o.name,o.machineModel,o.machine,o.vendor,o.internal,o.mr,o.po,orderReference(o),orderBatchReference(g.id),'第'+g.number+'單',
     time,...Object.values(o.custom??{})].join(' ').normalize('NFKC').toUpperCase();
    return keywords.every(k=>searchable.includes(k));
   });
@@ -164,7 +187,7 @@ function editOrderRow(s,a){
  const old=s.orders.find(o=>o.id===a.id);
  if(!old)throw Error('找不到這筆訂單。');
  checkVersion(a,old);
- checkKeys(a.patch,['machine','name','vendor','internal','qty','price','eta','mr','po','received','custom']);
+ checkKeys(a.patch,['machineModel','machine','name','vendor','internal','qty','price','eta','mr','po','received','custom']);
  const next={...old};
  for(const [k,v] of Object.entries(a.patch)){
   if(k==='price')next.unitCents=priceFor(v);
@@ -418,7 +441,7 @@ export function save(s,a){
     if(Object.hasOwn(v,'offerRevision')&&(v.offerRevision?.cents!==p.cents||v.offerRevision?.machine!==p.machine||v.offerRevision?.vendor!==p.vendor||v.offerRevision?.internal!==p.internal||v.offerRevision?.name!==p.name))
       throw Error('另一個人已更新這筆供應料件，請重新載入並確認價格。');
     const qty=qtyFor(v.qty);
-    return {id:id(),batchId,batchOpenedAt,version:1,createdAt:now,updatedAt:now,partId:p.id,machine:str(v.machine)||p.machine,
+    return {id:id(),batchId,batchOpenedAt,version:1,createdAt:now,updatedAt:now,partId:p.id,machineModel:v.machineModel===undefined?'':textFor(v.machineModel),machine:str(v.machine)||p.machine,
       name:p.name,vendor:p.vendor,internal:p.internal,qty,unitCents:p.cents,totalCents:totalFor(qty,p.cents),...details(s,v)};
    });
    setOrders(s,[...rows.reverse(),...s.orders]);

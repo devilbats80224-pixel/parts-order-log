@@ -20,14 +20,14 @@ try{
   await c.locator('[data-cell]').waitFor();
  };
  const changeLabel=async(p,old,label)=>{
-  await p.getByRole('button',{name:'設定 '+old,exact:true}).click();
+  await p.getByRole('button',{name:'設定 '+old,exact:true}).first().click();
   await p.getByLabel('欄位名稱',{exact:true}).fill(label);
   await p.getByRole('button',{name:'重新命名'}).click();
   await p.getByText('欄位名稱已儲存。',{exact:true}).waitFor();
  };
  const drag=async(p,scope,from,to,touch=false)=>{
-  const grip=p.locator('#'+scope+' [data-handle="'+from+'"]');
-  const dest=p.locator('#'+scope+' [data-column-head="'+to+'"]');
+  const grip=p.locator('#'+scope+' [data-handle="'+from+'"]').first();
+  const dest=p.locator('#'+scope+' [data-column-head="'+to+'"]').first();
   await grip.scrollIntoViewIfNeeded();
   const f=await grip.boundingBox(),d=await dest.boundingBox();
   assert.ok(f&&d);
@@ -51,7 +51,9 @@ try{
  await page.getByText('已加入自訂欄位。').waitFor();
  await page.getByRole('button',{name:'＋ 新增訂單'}).click();
  const row=page.locator('[data-row="0"]');
- assert.equal(await row.locator('input').first().getAttribute('name'),'key');
+ assert.equal(await row.locator('input').first().getAttribute('name'),'machineModel');
+ assert.equal(await row.getByLabel('料號',{exact:true}).evaluate(el=>el===document.activeElement),true);
+ await row.getByLabel('機型',{exact:true}).fill('Fixture First Machine Model');
  assert.equal(await row.getByLabel('料號',{exact:true}).evaluate(el=>el.required),true);
  await row.getByLabel('料號',{exact:true}).fill('DEMO-T-101');
  await row.getByText('清潔墊（示範） · NT$ 125.00').waitFor();
@@ -71,11 +73,12 @@ try{
  await row2.getByText('台積料號：DEMO-T-102',{exact:true}).waitFor();
  assert.equal(await row2.getByLabel('機台（可改）').inputValue(),'示範機台 B');
  await row2.getByLabel('數量').fill('2');
- await page.getByText('本批合計：NT$ 1,335.00',{exact:true}).waitFor();
+ await page.getByText('本單合計：NT$ 1,335.00',{exact:true}).waitFor();
  await page.getByRole('button',{name:'儲存訂單'}).click();
  await page.getByText('已新增 2 筆訂單。').waitFor();
  const order=page.locator('#orders tbody tr').filter({hasText:'清潔墊（示範）'});
  await order.getByText('示範員',{exact:true}).waitFor();
+ assert.equal(await order.locator('[data-column-value="machineModel"]').textContent(),'Fixture First Machine Model');
  assert.equal(await order.locator('[data-column-value="machine"]').textContent(),'示範機台 Z');
  assert.equal(await order.locator('[data-column-value="vendor"]').textContent(),'DEMO-P-101');
  assert.equal(await order.locator('[data-column-value="internal"]').textContent(),'DEMO-T-101');
@@ -94,19 +97,19 @@ try{
  await same.getByText('MR-2',{exact:true}).waitFor();
  assert.equal(await same.getByText('STALE-MR',{exact:true}).count(),0);
  const batch=page.locator('#orders [data-batch-id]').filter({hasText:'清潔墊（示範）'});
- await batch.getByText('本批合計：NT$ 1,335.00',{exact:true}).waitFor();
- await batch.getByRole('button',{name:/批新增一列/}).click();
+ await batch.getByText('本單合計：NT$ 1,335.00',{exact:true}).waitFor();
+ await batch.getByRole('button',{name:/單新增一列/}).click();
  const append=page.locator('#orders-draft [data-row="0"]');
  await append.getByLabel('料號',{exact:true}).fill('DEMO-T-103');
- await page.getByText('追加後本批合計：NT$ 2,685.50',{exact:true}).waitFor();
+ await page.getByText('追加後本單合計：NT$ 2,685.50',{exact:true}).waitFor();
  await page.getByRole('button',{name:'儲存訂單'}).click();
- await batch.getByText('本批合計：NT$ 2,685.50',{exact:true}).waitFor();
+ await batch.getByText('本單合計：NT$ 2,685.50',{exact:true}).waitFor();
  assert.equal(await batch.locator('[data-order-id]').count(),3);
  assert.equal(await order.locator('[data-column-value="totalCents"] button').count(),0);
  await cell(order,'qty','4');
- await batch.getByText('本批合計：NT$ 2,810.50',{exact:true}).waitFor();
+ await batch.getByText('本單合計：NT$ 2,810.50',{exact:true}).waitFor();
  await cell(order,'qty','3');
- await batch.getByText('本批合計：NT$ 2,685.50',{exact:true}).waitFor();
+ await batch.getByText('本單合計：NT$ 2,685.50',{exact:true}).waitFor();
  await order.getByText('PO-1').waitFor();
  await order.getByRole('checkbox',{name:'已到料'}).check();
  await order.and(page.locator('.received')).waitFor();
@@ -124,20 +127,20 @@ try{
  assert.deepEqual((await page.locator('#orders thead .header-name').allTextContents()).slice(-2),['費用類別','請購人']);
  await page.getByLabel('搜尋訂單').fill('PO-1');
  assert.equal(await page.locator('#orders [data-order-id]').count(),1);
- await batch.getByText('本批合計：NT$ 2,685.50',{exact:true}).waitFor();
+ await batch.getByText('本單合計：NT$ 2,685.50',{exact:true}).waitFor();
  await batch.getByText('包含篩選未顯示列',{exact:false}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await page.getByLabel('搜尋訂單').fill('');
  const oldOrder=page.locator('#orders [data-order-id]').filter({hasText:'清潔墊（示範）'});
- assert.equal(await page.locator('#orders [data-column-head="vendor"] .header-name').textContent(),'廠商料號');
- assert.equal(await page.locator('#orders [data-column-head="internal"] .header-name').textContent(),'台積料號');
- const wrap=page.locator('#orders .table-wrap');
+ assert.equal(await page.locator('#orders [data-column-head="vendor"] .header-name').first().textContent(),'廠商料號');
+ assert.equal(await page.locator('#orders [data-column-head="internal"] .header-name').first().textContent(),'台積料號');
+ const wrap=page.locator('#orders .table-wrap').first();
  await wrap.scrollIntoViewIfNeeded();await wrap.evaluate(e=>{e.scrollLeft=0;});
  await drag(page,'orders','name','machine',true);
- assert.equal(await page.locator('#orders thead th').first().getAttribute('data-column-head'),'name');
+ assert.equal(await page.locator('#orders thead th').nth(1).getAttribute('data-column-head'),'name');
  const area=await wrap.boundingBox(),panY=area.y+70;
  assert.equal(await wrap.evaluate(e=>getComputedStyle(e).touchAction),'auto');
- assert.equal(await page.locator('#orders [data-handle="name"]').evaluate(e=>getComputedStyle(e).touchAction),'none');
+ assert.equal(await page.locator('#orders [data-handle="name"]').first().evaluate(e=>getComputedStyle(e).touchAction),'none');
  const swipe=await context.newCDPSession(page);
  await swipe.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:area.x+240,y:panY}]});
  for(let i=1;i<=8;i++)await swipe.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:area.x+240-18*i,y:panY}]});
@@ -148,9 +151,9 @@ try{
  await desktop.goto(base);await desktop.locator('#orders [data-order-id]').first().waitFor();
  await changeLabel(desktop,'廠商料號','供應商編碼');
  await drag(desktop,'orders','vendor','name');
- assert.equal(await desktop.locator('#orders thead th').first().getAttribute('data-column-head'),'vendor');
+ assert.equal(await desktop.locator('#orders thead th').nth(1).getAttribute('data-column-head'),'vendor');
  await changeLabel(desktop,'請購人','申請同仁');
- await desktop.getByRole('button',{name:'設定 申請同仁',exact:true}).click();
+ await desktop.getByRole('button',{name:'設定 申請同仁',exact:true}).first().click();
  desktop.once('dialog',d=>d.accept());
  await desktop.getByRole('button',{name:'移除欄位',exact:true}).click();
  await desktop.getByText('已移除欄位；可還原。',{exact:true}).waitFor();
@@ -160,7 +163,7 @@ try{
  await desktop.locator('#orders thead').getByText('申請同仁',{exact:true}).waitFor();
  await desktop.locator('#orders-controls').getByRole('button',{name:'關閉',exact:true}).click();
 
- await desktop.getByRole('button',{name:'設定 台積料號',exact:true}).click();
+ await desktop.getByRole('button',{name:'設定 台積料號',exact:true}).first().click();
  await desktop.getByRole('button',{name:'隱藏欄位'}).click();
  await desktop.getByText('已隱藏欄位；資料不受影響。',{exact:true}).waitFor();
  assert.equal(await desktop.locator('#orders [data-column-head="internal"]').count(),0);
@@ -168,11 +171,14 @@ try{
  await desktop.getByRole('button',{name:'顯示欄位：台積料號',exact:true}).click();
  await desktop.locator('#orders [data-column-head="internal"]').waitFor();
  await page.reload();
- assert.equal(await page.locator('#orders thead .header-name').first().textContent(),'供應商編碼');
+ assert.equal(await page.locator('#orders thead .header-name').nth(1).textContent(),'供應商編碼');
  await oldOrder.locator('[data-column-value="vendor"]').getByText('DEMO-P-101').waitFor();
  await oldOrder.locator('[data-column-value="internal"]').getByText('DEMO-T-101').waitFor();
  await page.locator('#orders thead').getByText('申請同仁',{exact:true}).waitFor();
  await oldOrder.getByText('示範員',{exact:true}).waitFor();
+ assert.equal(await oldOrder.locator('[data-column-value="machineModel"]').textContent(),'Fixture First Machine Model');
+ await cell(oldOrder,'machineModel','Fixture edited model');
+ await oldOrder.getByText('Fixture edited model',{exact:true}).waitFor();
  page.once('dialog',d=>d.accept());
  await oldOrder.getByRole('button',{name:'移除 清潔墊（示範）',exact:true}).click();
  await page.getByText('已移除一列，可還原。',{exact:true}).waitFor();
@@ -180,6 +186,7 @@ try{
  await page.getByRole('button',{name:'還原',exact:true}).click();
  await page.getByRole('button',{name:'還原列：清潔墊（示範）',exact:true}).click();
  await oldOrder.getByText('示範員',{exact:true}).waitFor();
+ assert.equal(await oldOrder.locator('[data-column-value="machineModel"]').textContent(),'Fixture edited model');
  await page.getByRole('button',{name:'料號庫',exact:true}).click();
  const catalog=page.locator('#parts [data-part-id]').filter({hasText:'清潔墊（示範）'});
  assert.equal(await page.locator('#parts thead .header-name').first().textContent(),'機台');
@@ -203,7 +210,7 @@ try{
  assert.equal(await page.locator('#parts thead .header-name').first().textContent(),'物料位置');
  assert.equal(await catalog.locator('td').first().textContent(),'架位 A1');
  await page.getByRole('button',{name:'訂單追蹤',exact:true}).click();
- assert.equal(await page.locator('#orders thead .header-name').first().textContent(),'供應商編碼');
+ assert.equal(await page.locator('#orders thead .header-name').nth(1).textContent(),'供應商編碼');
  assert.equal(await page.locator('#orders thead').getByText('物料位置',{exact:true}).count(),0);
 
  // Same internal code with multiple supplier options in the real order form.
@@ -235,8 +242,8 @@ try{
  const savedOffer=page.locator('#orders tbody tr').filter({hasText:'V-ALT-BROWSER'});
  await savedOffer.getByText('採購指定機台',{exact:true}).waitFor();
  await savedOffer.getByText('NT$ 269.70',{exact:true}).waitFor();
- await savedOffer.locator('xpath=..').getByText('本批合計：NT$ 269.70',{exact:true}).waitFor();
- await batch.getByText('本批合計：NT$ 2,685.50',{exact:true}).waitFor();
+ await savedOffer.locator('xpath=ancestor::section[@data-batch-id]').getByText('本單合計：NT$ 269.70',{exact:true}).waitFor();
+ await batch.getByText('本單合計：NT$ 2,685.50',{exact:true}).waitFor();
  await page.getByRole('button',{name:'＋ 新增訂單'}).click();
  await supply.getByLabel('料號',{exact:true}).fill('V-ALT-BROWSER');
  assert.equal(await menus.isVisible(),false);
@@ -326,13 +333,13 @@ try{
  assert.equal(afterImport.orders.find(o=>o.internal==='12').mr,'');
  assert.equal(afterImport.orders.length,beforeImport.orders.length);
  const lockedBatch=page.locator('[data-batch-id="'+untouchedOrder.batchId+'"]');
- const opened=await lockedBatch.locator('[data-batch-opened]').textContent();
- assert.match(opened,/開單時間（台北）：\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
- await lockedBatch.getByRole('button',{name:'匯入此批 Excel'}).click();
+ const opened=await lockedBatch.locator('[data-batch-opened]').getAttribute('data-opened-local');
+ assert.match(opened,/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
+ await lockedBatch.getByRole('button',{name:'匯入這張單的 Excel'}).click();
  await page.locator('#editor[open] #material-file').waitFor();
  await page.locator('#editor[open] #material-file').setInputFiles({name:'synthetic-material.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:workbookFixture()});
  await page.getByLabel('工作表').selectOption('1').catch(async error=>{throw Error('Excel worksheet picker: '+(await page.locator('#form-error').textContent())+'; '+error.message);});
- assert.equal(await page.getByLabel('只帶入哪一批訂單').inputValue(),untouchedOrder.batchId);
+ assert.equal(await page.getByLabel('只帶入哪張訂單').inputValue(),untouchedOrder.batchId);
  await page.getByRole('button',{name:'預覽帶入內容'}).click();
  await page.locator('[data-material-scope]').waitFor();
  assert.equal(await line4.getByLabel('請選對應訂單').count(),0);
@@ -348,7 +355,7 @@ try{
  const afterScoped=await json();
  assert.equal(afterScoped.orders.find(o=>o.id===untouchedOrder.id).po,'PO-SCOPED');
  assert.equal(afterScoped.orders.find(o=>o.id===selectedOrder.id).po,'PO-EDITED');
- assert.equal(await page.locator('[data-batch-id="'+untouchedOrder.batchId+'"] [data-batch-opened]').textContent(),opened);
+ assert.equal(await page.locator('[data-batch-id="'+untouchedOrder.batchId+'"] [data-batch-opened]').getAttribute('data-opened-local'),opened);
  assert.deepEqual(external,[]);
  await page.reload();await page.getByText('PO-EDITED',{exact:true}).waitFor();
  const unchangedBatch=page.locator('[data-batch-id="'+untouchedOrder.batchId+'"]');

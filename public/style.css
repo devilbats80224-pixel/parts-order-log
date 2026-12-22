@@ -38,7 +38,25 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .inline-draft input[name=key]{min-width:160px}.inline-draft input[name=qty]{min-width:85px}.inline-draft select{min-width:210px}
 .inline-draft .match{margin:0 0 2px}.inline-draft .matched-codes{flex-direction:column}.inline-draft details .form-grid{min-width:210px;grid-template-columns:1fr}
 .inline-draft td,.inline-draft th{vertical-align:top}.inline-draft .table-wrap{margin:0}.catalog-entry{display:flex;gap:8px;padding:7px;width:max-content;min-width:100%}.catalog-entry label{min-width:128px}
-.saved-batch{background:#e7eee1!important}.saved-batch-content{position:sticky;left:9px;display:inline-flex;gap:7px;align-items:center;padding:3px 0;flex-wrap:wrap;max-width:min(100%,calc(100vw - 48px));white-space:normal}
+#orders-pane>.tools label{min-width:0}
+#orders-pane>.tools input[type=date]{appearance:none;-webkit-appearance:none;display:block;min-width:0;max-width:100%;inline-size:100%}
+#orders-pane>.tools input[type=date]::-webkit-date-and-time-value{margin:0;min-width:0;text-align:left}
+.order-period .period-title{display:flex;align-items:center;gap:6px;min-height:36px;background:transparent;border:0;padding:3px 6px;border-radius:4px;width:100%;text-align:left}
+.period-title small{font-size:.78rem;font-weight:550;color:var(--muted)}
+.by-year{border-top:1px solid var(--line)}.by-month{margin-left:7px}.by-day{margin-left:7px}
+.order-entry{margin:0 0 3px;border:1px solid var(--line);border-radius:6px;background:var(--paper)}
+.order-line{display:flex;align-items:center;gap:9px;min-height:36px;padding-right:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.order-line button{min-height:36px;border:0;border-radius:5px;background:transparent;padding:3px 7px;white-space:nowrap}
+.order-line time,.order-line-count{color:var(--muted);font-size:.8rem}
+.order-entry .table-wrap{margin:0;border-left:0;border-right:0;border-radius:0}
+.order-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:4px 6px;font-size:.82rem}
+.order-actions button{min-height:36px;padding:3px 7px;font-size:inherit}
+@media(max-width:520px){
+ #orders-pane>.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:7px}
+ #orders-pane>.tools label:first-child{grid-column:1/-1}
+ #orders-pane>.tools input[type=date]{padding-inline:6px}
+ #orders-pane>.tools button{min-width:0;padding-inline:5px}
+}
 #draft-error{color:#8a1c16;background:#ffe7e2;padding:6px 8px;border-radius:5px}
 
 .catalog-filters{display:flex;align-items:end;gap:8px;flex-wrap:wrap;padding:8px 0}
