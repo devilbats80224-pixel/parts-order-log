@@ -13,8 +13,8 @@ try{
  const item=(id,when,machine)=>({id,batchId:id,batchOpenedAt:when,createdAt:when,machine,name:'測試料件',vendor:'TEST-1',internal:'REF-1',qty:1,unitCents:10000,totalCents:10000,received:false,eta:'',mr:'',po:'',custom:{},version:1});
  state.orders=[
   item('fixture-date-3','2026-01-12T03:30:00Z','本月測試'),
-  item('fixture-date-2','2026-01-01T02:00:00Z','一月首日'),
-  item('fixture-date-1','2025-12-31T15:59:00Z','去年機台'),
+  {...item('fixture-date-2','2026-01-01T02:00:00Z','一月首日'),received:true},
+  {...item('fixture-date-1','2025-12-31T15:59:00Z','去年機台'),batchNote:'測試員：等供應商回覆'},
  ];
  engine=await engines[engineName].launch(process.env.PARTS_BROWSER_EXECUTABLE?{executablePath:process.env.PARTS_BROWSER_EXECUTABLE}:undefined);
  const page=await engine.newPage({viewport:{width:320,height:750},hasTouch:true,isMobile:true});
@@ -23,7 +23,7 @@ try{
  await page.locator('[data-batch-id="fixture-date-3"]').waitFor();
  const bounds=await page.locator('#orders-pane .tools').evaluate(el=>{
   const box=x=>{const r=x.getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width};};
-  return {tools:box(el),from:box(el.querySelector('#order-from')),to:box(el.querySelector('#order-to')),next:box(el.querySelector('#filter')),viewport:document.documentElement.clientWidth};
+  return {tools:box(el),from:box(el.querySelector('#order-from')),to:box(el.querySelector('#order-to')),next:box(el.querySelector('#material-import-button')),viewport:document.documentElement.clientWidth};
  });
  assert.ok(bounds.from.r<=bounds.to.l&&bounds.from.t===bounds.to.t&&bounds.to.r<=bounds.tools.r&&bounds.tools.r<=bounds.viewport&&bounds.next.w>0,
   '兩個開單日期必須同列、不互蓋，保持在 320px 畫面內：'+JSON.stringify(bounds));
@@ -51,10 +51,19 @@ try{
  assert.equal(await older.locator('[data-batch-reference]').textContent(),'第 1 單');
  assert.equal(await older.locator('[data-order-id]').count(),1);
  assert.equal(await older.locator('time').getAttribute('datetime'),'2025-12-31T15:59:00.000Z');
- assert.match(await older.locator('time').textContent(),/23:59/);
+ assert.equal(await older.locator('time').textContent(),'2025-12-31 23:59');
+ await older.getByRole('button',{name:'收合',exact:true}).click();
+ assert.equal(await older.locator('[data-order-id]').count(),0);
+ assert.equal(await older.locator('[data-order-note]').textContent(),'備註：測試員：等供應商回覆');
  await page.locator('#search').fill('第1單');
  assert.equal(await older.locator('[data-order-id]').count(),1);
  assert.equal(await page.locator('[data-batch-id]').count(),1);
+ await page.locator('#search').fill('');
+ await page.getByRole('button',{name:'已到料',exact:true}).click();
+ assert.equal(await page.locator('[data-batch-id]').count(),1);
+ assert.equal(await page.locator('[data-batch-id="fixture-date-2"]').count(),1);
+ await page.getByRole('button',{name:'未到料・待追蹤',exact:true}).click();
+ assert.equal(await page.locator('[data-batch-id]').count(),2);
  console.log('Calendar: narrow date inputs, compact chronological order numbers, Taiwan day and nested collapse verified ('+engineName+')');
 }finally{
  await engine?.close();

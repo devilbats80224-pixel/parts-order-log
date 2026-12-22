@@ -7,7 +7,7 @@ const BASE=Object.freeze(Object.fromEntries([
  ['mr','MR 單號'],['po','PO 單號'],['received','已到料']
 ]));
 const labelKey=v=>norm(v).replace(/\s+/g,'');
-const CATALOG=['machine','name','vendor','internal','unitCents'];
+const CATALOG=['machineModel','machine','name','vendor','internal','unitCents'];
 export const customFields=(s,scope='orders')=>scope==='parts'?(s.catalogFields??[]):s.fields;
 const baseFor=scope=>scope==='parts'?CATALOG.map(k=>[k,BASE[k]]):Object.entries(BASE);
 export function layout(s,scope='orders'){
@@ -17,7 +17,7 @@ export function layout(s,scope='orders'){
   if(!fallback.has(c.id))continue;
   result.push({id:c.id,label:c.label});fallback.delete(c.id);
  }
- if(scope==='orders'&&fallback.has('machineModel')){result.unshift({id:'machineModel',label:fallback.get('machineModel')});fallback.delete('machineModel');}
+ if(fallback.has('machineModel')){result.unshift({id:'machineModel',label:fallback.get('machineModel')});fallback.delete('machineModel');}
  for(const [id,label] of fallback)result.push({id,label});
  return result;
 }
@@ -87,8 +87,9 @@ export function orderBatches(s){
  for(const o of activeOrders(s)){
   const key=orderGroupId(o);
   let g=groups.get(key);
-  if(!g){g={id:key,rows:[],totalCents:0,openedAt:null};groups.set(key,g);}
+  if(!g){g={id:key,rows:[],totalCents:0,openedAt:null,note:''};groups.set(key,g);}
   addOpening(g,o);
+  if(!g.note&&typeof o.batchNote==='string')g.note=o.batchNote;
   g.rows.push(o);
   g.totalCents+=totalFor(o.qty,o.unitCents);
   if(!Number.isSafeInteger(g.totalCents))throw Error('整張訂單總價超過可精確處理的範圍。');
@@ -118,16 +119,17 @@ export function orderPeriods(groups){
  }
  return [...years.values()];
 }
-export function filterOrderBatches(s,{from='',to='',query='',arrival='all'}={}){
+export function filterOrderBatches(s,{from='',to='',query='',arrival='all',orderArrival='all'}={}){
  const clean=norm(query).replace(/第\s*(\d+)\s*單/g,'第$1單');
  const keywords=clean.split(/\s+/).filter(Boolean);
  if(from&&to&&from>to)return [];
  return numberedOrderBatches(s).reverse().flatMap(g=>{
+  if(orderArrival!=='all'&&g.rows.every(o=>o.received)===(orderArrival==='open'))return [];
   const time=formatOpenedAt(g.openedAt), day=g.openedAt?time.slice(0,10):'';
   if((from&&(!day||day<from))||(to&&(!day||day>to)))return [];
   const visibleRows=g.rows.filter(o=>{
    if(arrival!=='all'&&o.received!==(arrival==='received'))return false;
-   const searchable=[o.name,o.machineModel,o.machine,o.vendor,o.internal,o.mr,o.po,orderReference(o),orderBatchReference(g.id),'第'+g.number+'單',
+   const searchable=[o.name,o.machineModel,o.machine,o.vendor,o.internal,o.mr,o.po,g.note,orderReference(o),orderBatchReference(g.id),'第'+g.number+'單',
     time,...Object.values(o.custom??{})].join(' ').normalize('NFKC').toUpperCase();
    return keywords.every(k=>searchable.includes(k));
   });
@@ -208,7 +210,7 @@ function editCatalogRow(s,a){
  checkRev(s,a);
  const old=s.parts.find(p=>p.id===a.id);
  if(!old)throw Error('找不到這筆料件。');
- checkKeys(a.patch,['machine','name','vendor','internal','price','custom']);
+ checkKeys(a.patch,['machineModel','machine','name','vendor','internal','price','custom']);
  const next={...old};
  for(const [k,v] of Object.entries(a.patch)){
   if(k==='price')next.cents=priceFor(v);
@@ -299,6 +301,9 @@ function catalogPathOf(list,id){
  return path;
 }
 export const catalogPath=(s,id)=>catalogPathOf(catalogClasses(s),id);
+export function catalogModelLabels(s,part){
+ return [...new Set((part.classIds??[]).map(id=>catalogPath(s,id)[0]?.label).filter(Boolean))];
+}
 export function catalogInClass(s,part,category){
  if(!category)return true;
  if(category==='unclassified')return !(part.classIds??[]).length;
@@ -386,6 +391,7 @@ export function save(s,a){
    stockValid(s,p);
    const old=s.parts.find(x=>x.id===p.id);
    if(old?.classIds)p.classIds=[...old.classIds];
+   p.machineModel=a.machineModel===undefined?(old?.machineModel??''):textFor(a.machineModel);
    if(Object.hasOwn(a,'classId')&&a.classId)p.classIds=linkIds(catalogClasses(s),[...(p.classIds??[]),a.classId]);
    if(a.custom!=null||old?.custom!=null)p.custom={...archivedValues(s,old,'parts'),...custom(s,{...old?.custom,...a.custom},'parts')};
    s.parts=old?s.parts.map(x=>x.id===p.id?p:x):[...s.parts,p];
@@ -433,7 +439,9 @@ export function save(s,a){
    const append=Object.hasOwn(a,'batchId');
    if(append&&(typeof a.batchId!=='string'||!s.orders.some(o=>orderGroupId(o)===a.batchId)))throw Error('找不到要加列的訂單。');
    const batchId=append?a.batchId:id();
-   const batchOpenedAt=append?orderBatches(s).find(g=>g.id===batchId).openedAt:now;
+   const prior=append?orderBatches(s).find(g=>g.id===batchId):null;
+   const batchOpenedAt=append?prior.openedAt:now;
+   const batchNote=append?prior.note:(a.batchNote===undefined?'':textFor(a.batchNote,300));
    const rows=a.rows.map(v=>{
     const p=s.parts.find(x=>x.id===v.partId);
     if(!p)throw Error('找不到料號，請先加入料號庫。');
@@ -441,7 +449,7 @@ export function save(s,a){
     if(Object.hasOwn(v,'offerRevision')&&(v.offerRevision?.cents!==p.cents||v.offerRevision?.machine!==p.machine||v.offerRevision?.vendor!==p.vendor||v.offerRevision?.internal!==p.internal||v.offerRevision?.name!==p.name))
       throw Error('另一個人已更新這筆供應料件，請重新載入並確認價格。');
     const qty=qtyFor(v.qty);
-    return {id:id(),batchId,batchOpenedAt,version:1,createdAt:now,updatedAt:now,partId:p.id,machineModel:v.machineModel===undefined?'':textFor(v.machineModel),machine:str(v.machine)||p.machine,
+    return {id:id(),batchId,batchOpenedAt,batchNote,version:1,createdAt:now,updatedAt:now,partId:p.id,machineModel:v.machineModel===undefined?'':textFor(v.machineModel),machine:str(v.machine)||p.machine,
       name:p.name,vendor:p.vendor,internal:p.internal,qty,unitCents:p.cents,totalCents:totalFor(qty,p.cents),...details(s,v)};
    });
    setOrders(s,[...rows.reverse(),...s.orders]);
