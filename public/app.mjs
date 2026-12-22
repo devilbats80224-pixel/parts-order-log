@@ -1,4 +1,4 @@
-import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineCandidates,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
+import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 let state,draft=null,busy=false;
 const batchFold=new Map(), periodFold=new Map(), orderScroll=new Map();
@@ -290,12 +290,21 @@ function categoryEditor(node){
  const classList=catalogClasses(state), last=catalogPath(state,catalogSelection).at(-1);
  const kind=node?.kind??({model:'machine',machine:'module',module:'module'}[last?.kind]??'model');
  const originalParent=node?.parentId??(last?.kind===classParents[kind]?last.id:last?.parentId??'');
- const editor=$('editor');
+ const editor=$('editor'), detected=node?[]:newModelMachineCandidates(state);
+ const initialMachines=node?'':`<fieldset id="class-initial-machines">
+  <legend>一起建立下層機台（選填）</legend>
+  <p class="hint">勾選已記錄的機台，或手動輸入；兩種可一起用。只有勾選可唯一確認的未分類機台，才會一起歸入現有料件；原有分類和訂單不會搬動。</p>
+  ${detected.length?input('搜尋已記錄的機台','filterMachine','','type="search" maxlength="80"'):'<p class="hint">目前沒有可勾選的既有機台。</p>'}
+  <div class="catalog-links" id="class-machine-options">${detected.map(c=>
+   '<label class="check" data-class-machine><input type="checkbox" name="initialMachine" value="'+esc(c.key)+'" data-label="'+esc(c.label)+'" data-eligible="'+c.partIds.length+'">'+esc(c.label)+' <small>（'+esc(c.where)+(c.partIds.length?'，可歸入 '+c.partIds.length+' 筆料件':'，只建立機台分類')+'）</small></label>').join('')}</div>
+  <label>手動輸入多台機台<textarea name="manualMachineNames" maxlength="2000" placeholder="例如 A1 A2、B3，或換行分開"></textarea></label>
+  <small class="hint">同一台只建立一次。名稱本身有空格時，用雙引號包住，例如「&quot;Tool A&quot;」。</small>
+  <p id="class-machine-preview" class="hint" aria-live="polite"></p></fieldset>`;
  open(node?'編輯分類':'新增分類','<form id="class-editor">'+
-  '<label>分類層級<select name="kind" '+(node?'disabled':'')+'>'+
+  '<label>分類層級<select name="kind" aria-label="分類層級" '+(node?'disabled':'')+'>'+
   Object.entries(classKinds).map(([k,v])=>catalogOption(k,v,k===kind)).join('')+'</select></label>'+
   '<label id="class-parent-label">上層分類<select name="parentId"></select></label>'+
-  input('分類名稱','className',node?.label??'','required maxlength="80"')+
+  input('分類名稱','className',node?.label??'','required maxlength="80"')+initialMachines+
   '<div class="form-actions"><button type="submit" class="primary">儲存分類</button>'+
   (node?'<button type="button" data-class-order="-1">往前排</button><button type="button" data-class-order="1">往後排</button><button type="button" id="class-remove">移除這個分類</button>':'')+
   '</div></form>');
@@ -305,11 +314,45 @@ function categoryEditor(node){
   $('class-parent-label').hidden=!allowed;parent.disabled=!allowed;parent.required=!!allowed;
   parent.innerHTML=catalogOption('',allowed?'請選上層分類':'不需選擇',!selected)+classList.filter(n=>n.kind===allowed).map(n=>catalogOption(n.id,pathText(n.id),n.id===selected)).join('');
  };
- parents(originalParent);k.onchange=()=>parents('');
+ const initialPanel=$('class-initial-machines'), manual=form.elements.manualMachineNames;
+ const preview=()=>{
+  if(!initialPanel)return;
+  const status=$('class-machine-preview');manual.setCustomValidity('');
+  try{
+   const selected=[...form.querySelectorAll('[name="initialMachine"]:checked')];
+   const chosen=selected.map(el=>el.dataset.label), linked=selected.reduce((sum,el)=>sum+Number(el.dataset.eligible),0);
+   const names=[...new Map([...chosen,...splitNewModelMachineNames(manual.value)]
+    .map(name=>[name.normalize('NFKC').trim().toLowerCase(),name])).values()];
+   if(names.length>25)throw Error('勾選與輸入合計每次最多 25 台機台。');
+   status.textContent=names.length?'將建立 '+names.length+' 台：'+names.join('、')+'；歸入 '+linked+' 筆既有料件。':'';
+  }catch(err){
+   manual.setCustomValidity(err.message);status.textContent=err.message;
+  }
+ };
+ const transition=selected=>{
+  parents(selected);
+  if(initialPanel){initialPanel.hidden=k.value!=='model';initialPanel.disabled=k.value!=='model';}
+ };
+ if(initialPanel){
+  manual.oninput=preview;
+  initialPanel.addEventListener('change',preview);
+  const search=form.elements.filterMachine;
+  if(search)search.oninput=()=>{
+   const q=search.value.normalize('NFKC').trim().toLowerCase();
+   for(const label of initialPanel.querySelectorAll('[data-class-machine]')){
+    label.hidden=!!q&&!label.textContent.normalize('NFKC').toLowerCase().includes(q);
+   }
+  };
+ }
+ transition(originalParent);k.onchange=()=>transition('');
  form.onsubmit=e=>{
   e.preventDefault();
   if(!node){
-   mutate({type:'catalog-class',op:'create',kind:k.value,parentId:parent.value,label:form.elements.className.value,baseRevision:state.revision},
+   const data=new FormData(form);
+   const machines=k.value==='model'&&initialPanel?{
+    knownMachineKeys:data.getAll('initialMachine'),manualMachineNames:String(data.get('manualMachineNames')??''),
+   }:{};
+   mutate({type:'catalog-class',op:'create',kind:k.value,parentId:parent.value,label:form.elements.className.value,...machines,baseRevision:state.revision},
     ()=>{close();msg('已新增分類。');});return;
   }
   const label=form.elements.className.value, parentId=parent.value;

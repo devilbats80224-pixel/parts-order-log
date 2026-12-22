@@ -140,3 +140,63 @@ test('explicit candidate selection and shared compatibility note preserve existi
  save(s,{type:'catalog-links',id:'sample-a',mode:'add',classIds:[ta.id]});
  assert.equal(s.parts[0].compatibilityNote,'合成：需相同模組');
 });
+
+test('new model saves explicitly selected old and manually typed machines in one isolated branch',()=>{
+ const s=m.fresh(), old=node(s,'model','先前機型'), oldTool=node(s,'machine','Tool A',old.id);
+ save(s,{type:'edit-catalog-row',id:'sample-a',patch:{machine:'Tool A'}});
+ save(s,{type:'create',rows:[{partId:'sample-a',machine:'ORDER-01',qty:1}]});
+ const existing=structuredClone(s);
+ const previousPath=m.catalogPathsForPart(s,s.parts[0]);
+ assert.deepEqual(previousPath.map(path=>path.at(-1).id),[oldTool.id]);
+ save(s,{type:'catalog-class',op:'create',kind:'model',label:'新機型',
+   knownMachineKeys:['class:'+oldTool.id],manualMachineNames:'"TOOL B"、"tool a",C D1 D2\nD2' });
+ const root=s.catalogClasses.find(x=>x.label==='新機型');
+ const children=s.catalogClasses.filter(x=>x.parentId===root.id);
+ assert.deepEqual(children.map(x=>x.label),['Tool A','TOOL B','C','D1','D2']);
+ assert.deepEqual(s.catalogClasses.slice(0,2),existing.catalogClasses);
+ assert.deepEqual(s.parts,existing.parts);
+ assert.deepEqual(s.orders,existing.orders);
+ assert.deepEqual(m.catalogPathsForPart(s,s.parts[0]),previousPath);
+ assert.equal(m.catalogInClass(s,s.parts[0],root.id),false);
+ save(s,{type:'catalog-links',id:'sample-a',mode:'add',classIds:[children[0].id]});
+ save(s,{type:'catalog-class',op:'remove-tree',id:root.id});
+ assert.equal(s.catalogClasses.some(x=>x.parentId===root.id||x.id===root.id),false);
+ assert.deepEqual(s.orders,existing.orders);
+ assert.equal(s.parts.length,existing.parts.length);
+ assert.deepEqual(s.parts[0].classIds,[]);
+});
+
+test('selection groups only exact eligible unclassified rows, and removes only the new branch',()=>{
+ const s=m.fresh(), old=node(s,'model','Endura'), foreign=node(s,'machine','HSSBA2',old.id);
+ save(s,{type:'edit-catalog-row',id:'sample-a',patch:{machine:'HSSBA1'}});
+ save(s,{type:'edit-catalog-row',id:'sample-b',patch:{machine:'HSSBA2',machineModel:'Endura'}});
+ save(s,{type:'edit-catalog-row',id:'sample-c',patch:{machine:'HSSBA1'}});
+ save(s,{type:'catalog-links',id:'sample-c',mode:'replace',classIds:[]});
+ save(s,{type:'create',rows:[{partId:'sample-a',machine:'HSSBA1',qty:1}]});
+ const existing=structuredClone(s);
+ const recorded=m.newModelMachineCandidates(s).find(x=>x.label==='HSSBA1');
+ assert.deepEqual(recorded.partIds,['sample-a']);
+ const unchanged=structuredClone(s);
+ assert.throws(()=>save(s,{type:'catalog-class',op:'create',kind:'model',label:'錯誤',knownMachineKeys:['bogus'],manualMachineNames:'A'}),/重新整理/);
+ assert.deepEqual(s,unchanged);
+ assert.throws(()=>save(s,{type:'catalog-class',op:'create',kind:'machine',parentId:old.id,label:'錯誤',knownMachineKeys:[recorded.key]}),/新增機型/);
+ assert.deepEqual(s,unchanged);
+ assert.throws(()=>save(s,{type:'catalog-class',op:'create',kind:'model',label:'Ｅｎｄｕｒａ',knownMachineKeys:[recorded.key]}),/相同名稱/);
+ assert.deepEqual(s,unchanged);
+ assert.throws(()=>save(s,{type:'catalog-class',op:'create',kind:'model',label:'未完成',knownMachineKeys:[recorded.key],manualMachineNames:'"OPEN'}),/雙引號/);
+ assert.deepEqual(s,unchanged);
+ save(s,{type:'catalog-class',op:'create',kind:'model',label:'新設備',
+   knownMachineKeys:[recorded.key,'class:'+foreign.id],manualMachineNames:'hssba1 M3、M4,M5\nM5'});
+ const branch=s.catalogClasses.find(x=>x.label==='新設備');
+ const ids=Object.fromEntries(s.catalogClasses.filter(n=>n.parentId===branch.id).map(n=>[n.label,n.id]));
+ assert.deepEqual(Object.keys(ids),['HSSBA1','HSSBA2','M3','M4','M5']);
+ assert.deepEqual(s.parts[0],{...existing.parts[0],classIds:[ids.HSSBA1]});
+ assert.deepEqual(s.parts.slice(1),existing.parts.slice(1));
+ assert.equal(m.catalogInClass(s,s.parts[1],foreign.id),true);
+ assert.equal(m.catalogInClass(s,s.parts[1],ids.HSSBA2),false);
+ assert.deepEqual(s.orders,existing.orders);
+ save(s,{type:'catalog-class',op:'remove-tree',id:branch.id});
+ assert.deepEqual(s.catalogClasses,existing.catalogClasses);
+ assert.deepEqual(s.parts,[{...existing.parts[0],classIds:[]},...existing.parts.slice(1)]);
+ assert.deepEqual(s.orders,existing.orders);
+});
