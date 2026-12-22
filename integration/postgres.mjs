@@ -160,6 +160,14 @@ const run=async()=>{
  const linked=await write(attach,member);
  assert.deepEqual(linked.parts.find(p=>p.id===part.id).classIds,[fixtureTool.id]);
  assert.deepEqual(linked.orders,beforeLinks.orders);
+ const removeClass={type:'catalog-class',op:'remove-tree',id:fixtureModel.id,baseRevision:linked.revision};
+ assert.equal((await req('state',removeClass,member)).status,403);
+ const withoutClass=await write(removeClass);
+ assert.equal(withoutClass.parts.length,linked.parts.length);
+ assert.deepEqual(withoutClass.orders.map(o=>o.id),linked.orders.map(o=>o.id));
+ assert.equal(withoutClass.catalogClasses.some(n=>n.id===fixtureTool.id),false);
+ assert.deepEqual(withoutClass.parts.find(p=>p.id===part.id).classIds,[]);
+
  const handoffA=(await write({type:'create',rows:[{partId:part.id,qty:1}]},member)).orders[0];
  const handoffB=(await write({type:'create',batchNote:'合成轉交備註',rows:[{partId:part.id,qty:1}]},member)).orders[0];
  const handoffOriginal=await getState(member), no=handoffOriginal.orderNumbers[handoffB.batchId];

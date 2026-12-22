@@ -1,4 +1,4 @@
-import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
+import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 let state,draft=null,busy=false;
 const batchFold=new Map(), periodFold=new Map(), orderScroll=new Map();
@@ -32,7 +32,7 @@ function readCell(row,scope,id){
 }
 function textCell(row,scope,id){
  const v=readCell(row,scope,id);
- if(scope==='parts'&&id==='machineModel')return v||catalogModelLabels(state,row).join('／')||'—';
+ if(scope==='parts'&&id==='machineModel')return catalogModelLabels(state,row).join('／')||v||'—';
  if(id==='unitCents')return 'NT$ '+fmt(v*100);
  if(id==='totalCents')return 'NT$ '+fmt(v);
  return v??(id==='eta'?'未確認':'—');
@@ -48,13 +48,15 @@ function table(rows,scope,{groups=[],filtering=false}={}){
  const header=columns.map(c=>'<th scope="col" data-column-head="'+esc(c.id)+'"><span class="header-name">'+esc(c.label)+'</span>'+
   (owner()?'<button type="button" class="col-handle" data-handle="'+esc(c.id)+'" aria-label="拖曳 '+esc(c.label)+'" title="按住拖曳；鍵盤用左右鍵">⠿</button>'+
   '<button type="button" class="col-edit" data-col-edit="'+esc(c.id)+'" aria-label="設定 '+esc(c.label)+'">⋯</button>':'')+'</th>').join('');
- const row=row=>'<tr '+(order?'data-order-id':'data-part-id')+'="'+esc(row.id)+'"'+(row.received?' class="received"':'')+'>'+
+ const row=row=>{
+  const paths=order?[]:catalogPathsForPart(state,row);
+  return '<tr '+(order?'data-order-id':'data-part-id')+'="'+esc(row.id)+'"'+(row.received?' class="received"':'')+'>'+
   rowCells(row,scope,columns)+'<td class="row-actions">'+
   (order?'<small class="hint" data-order-reference>'+esc(orderReference(row))+'</small> ':
    '<button type="button" class="primary" data-use="'+esc(row.id)+'">帶入訂單</button> '+
    '<button type="button" data-part-links="'+esc(row.id)+'">適用機台／模組</button>'+
-   ((row.classIds??[]).length?'<small class="catalog-linked-paths">'+esc(row.classIds.map(id=>catalogPath(state,id).map(n=>n.label).join(' › ')).join('；'))+'</small>':' '))+
-  (owner()?'<button type="button" class="grid-remove" data-remove-record="'+esc(row.id)+'" aria-label="移除 '+esc(row.name)+'">移除</button>':'')+'</td></tr>';
+   (paths.length?'<small class="catalog-linked-paths">'+esc(paths.map(path=>path.map(n=>n.label).join(' › ')).join('；'))+'</small>':' '))+
+  (owner()?'<button type="button" class="grid-remove" data-remove-record="'+esc(row.id)+'" aria-label="移除 '+esc(row.name)+'">移除</button>':'')+'</td></tr>';};
  const grid=(rows,name)=>'<div class="table-wrap" role="region" aria-label="'+esc(name)+'（可水平捲動）" tabindex="0"><table aria-label="'+esc(name)+'"><thead><tr>'+
   header+'<th scope="col">操作</th></tr></thead><tbody>'+rows.map(row).join('')+
   (!rows.length?'<tr><td colspan="'+(columns.length+1)+'">沒有符合的資料。</td></tr>':'')+'</tbody></table></div>';
@@ -258,7 +260,7 @@ function renderCatalogTree(){
  const children=catalogSelection==='unclassified'?[]:nodes.filter(n=>n.parentId===(leaf?.id??''));
  const counts=new Map();
  for(const part of activeParts(state)){
-  const ids=new Set((part.classIds??[]).flatMap(id=>catalogPath(state,id).map(n=>n.id)));
+  const ids=new Set(catalogPathsForPart(state,part).flatMap(path=>path.map(n=>n.id)));
   for(const id of ids)counts.set(id,(counts.get(id)??0)+1);
  }
  const crumb=(id,text,current)=>'<button type="button" class="catalog-crumb" data-class-pick="'+esc(id)+'" '+(current?'aria-current="page"':'')+'>'+esc(text)+'</button>';
@@ -291,7 +293,7 @@ function categoryEditor(node){
   '<label id="class-parent-label">上層分類<select name="parentId"></select></label>'+
   input('分類名稱','className',node?.label??'','required maxlength="80"')+
   '<div class="form-actions"><button type="submit" class="primary">儲存分類</button>'+
-  (node?'<button type="button" data-class-order="-1">往前排</button><button type="button" data-class-order="1">往後排</button><button type="button" id="class-remove">移除空分類</button>':'')+
+  (node?'<button type="button" data-class-order="-1">往前排</button><button type="button" data-class-order="1">往後排</button><button type="button" id="class-remove">移除這個分類</button>':'')+
   '</div></form>');
  const form=$('class-editor'), k=form.elements.kind, parent=form.elements.parentId;
  const parents=(selected)=>{
@@ -313,8 +315,11 @@ function categoryEditor(node){
  };
  for(const b of editor.querySelectorAll('[data-class-order]'))b.onclick=()=>mutate({type:'catalog-class',op:'reorder',id:node.id,direction:Number(b.dataset.classOrder),baseRevision:state.revision},()=>{close();msg('已調整分類順序。');});
  if(node)$('class-remove').onclick=()=>{
-  if(!window.confirm('移除這個空分類？有下層或料件關聯時不會移除。'))return;
-  mutate({type:'catalog-class',op:'remove',id:node.id,baseRevision:state.revision},()=>{close();msg('已移除空分類。');});
+  const ids=catalogBranchIds(state,node.id);
+  const affected=activeParts(state).filter(p=>catalogPathsForPart(state,p).some(path=>path.some(n=>ids.has(n.id)))).length;
+  const detail=ids.size>1?'（含 '+(ids.size-1)+' 個下層分類）':'';
+  if(!window.confirm('移除「'+pathText(node.id)+'」'+detail+'？會解除 '+affected+' 筆料件在這一支的歸類，但不會刪除料件或訂單。其他關聯保留。'))return;
+  mutate({type:'catalog-class',op:'remove-tree',id:node.id,baseRevision:state.revision},()=>{close();msg('已移除分類；料件和訂單都保留。');});
  };
 }
 function linkExisting(classId){
@@ -338,14 +343,20 @@ function linkExisting(classId){
 }
 function editPartLinks(id){
  const p=state.parts.find(x=>x.id===id);if(!p)return;
- const nodes=catalogClasses(state), chosen=new Set(p.classIds??[]);
- const model=catalogPath(state,catalogSelection)[0]?.id??'';
+ const nodes=catalogClasses(state), paths=catalogPathsForPart(state,p);
+ const chosen=new Set(Array.isArray(p.classIds)?p.classIds:paths.map(path=>path.at(-1)).filter(n=>n.kind==='machine').map(n=>n.id));
+ const matches=[...new Set(paths.map(path=>path[0]?.id).filter(Boolean))];
+ const model=catalogPath(state,catalogSelection)[0]?.id??(matches.length===1?matches[0]:'');
  const checked=nodes.filter(n=>n.kind!=='model').map(n=>'<label class="check"><input type="checkbox" name="classId" value="'+esc(n.id)+'" '+(chosen.has(n.id)?'checked':'')+'>'+esc(pathText(n.id))+'</label>').join('');
  open('適用機台／模組','<p>'+esc(p.name)+'｜'+esc(p.vendor||p.internal)+'</p><form id="part-links-form">'+
   '<div class="catalog-links">'+(checked||'<p class="hint">先建立機型，再加機台或部位。</p>')+'</div>'+
   (owner()&&nodes.some(n=>n.kind==='model')?'<label>要直接輸入機台的機型<select name="modelId">'+catalogOption('','請選機型',!model)+nodes.filter(n=>n.kind==='model').map(n=>catalogOption(n.id,n.label,n.id===model)).join('')+'</select></label>'+
   '<label>直接輸入多台機台<textarea name="machineNames" maxlength="2000" placeholder="如 Tool A、Tool B 或每行一台"></textarea></label>':'')+
-  '<p class="hint">勾選多個分類或輸入機台。原本下單的預設機台不變。</p><button type="submit" class="primary">儲存關聯</button></form>');
+  '<p class="hint">設錯了就取消勾選，再按「儲存關聯」。也可清除全部，料件與預設下單機台都會保留。</p>'+
+  '<div class="form-actions"><button type="button" id="links-clear">取消全部勾選</button><button type="button" id="links-auto">依機台自動歸類</button>'+
+  '<button type="submit" class="primary">儲存關聯</button></div></form>');
+ $('links-clear').onclick=()=>{$('part-links-form').querySelectorAll('[name="classId"]').forEach(x=>x.checked=false);const draft=$('part-links-form').elements.machineNames;if(draft)draft.value='';};
+ $('links-auto').onclick=()=>mutate({type:'catalog-links',id,mode:'automatic',baseRevision:state.revision},()=>{close();msg('已恢復依機台自動歸類。');});
  $('part-links-form').onsubmit=e=>{
   e.preventDefault();const data=new FormData(e.target);
   const machineNames=String(data.get('machineNames')??'').trim(), modelId=data.get('modelId');
@@ -377,7 +388,7 @@ function render(){
  renderTable([],'orders',{groups:filterOrderBatches(state,{from,to,query,orderArrival:arrival}),filtering:!!(from||to||query.trim()||arrival!=='all')});
  const partQuery=$('part-search').value;
  const fuzzy=new Set(catalogOffers(state,partQuery,state.parts.length).map(o=>o.id));
- const ps=state.parts.filter(p=>catalogInClass(state,p,catalogSelection)&&(!partQuery||fuzzy.has(p.id)||matching([p.name,p.machineModel,p.machine,p.vendor,p.internal,...(p.classIds??[]).flatMap(id=>catalogPath(state,id).map(n=>n.label)),...Object.values(p.custom??{})],partQuery)));
+ const ps=state.parts.filter(p=>catalogInClass(state,p,catalogSelection)&&(!partQuery||fuzzy.has(p.id)||matching([p.name,p.machineModel,p.machine,p.vendor,p.internal,...catalogPathsForPart(state,p).flatMap(path=>path.map(n=>n.label)),...Object.values(p.custom??{})],partQuery)));
  renderCatalogTree();
  renderTable(ps,'parts');
 }
@@ -411,7 +422,7 @@ function addPartRow(){
   unitCents:l=>input(l+'（NT$）','price','','inputmode="decimal" required')
  },{},'parts');
  host.innerHTML='<form id="part-form" aria-label="新增料件列"><div class="table-wrap"><div class="catalog-entry">'+cells+
-  '</div></div><div class="form-actions"><span class="hint">兩種料號至少填一種。改料號庫的價格不會改到舊訂單。</span><button type="button" data-draft-cancel>取消新增</button><button type="submit" class="primary">儲存料件</button></div></form>';
+  '</div></div><div class="form-actions"><span class="hint">兩種料號至少填一種。已知機台會帶出機型；同名時請填機型或手動選分類。改單價不影響舊訂單。</span><button type="button" data-draft-cancel>取消新增</button><button type="submit" class="primary">儲存料件</button></div></form>';
  const close=()=>{host.hidden=true;host.replaceChildren();};
  host.querySelector('[data-draft-cancel]').onclick=close;
  host.querySelector('form').onsubmit=e=>{e.preventDefault();mutate({type:'part',...values(e.target,'parts'),...(chosen?{classId:chosen}:{})},()=>{close();msg('料件已儲存。');});};

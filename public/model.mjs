@@ -314,13 +314,27 @@ function catalogPathOf(list,id){
  return path;
 }
 export const catalogPath=(s,id)=>catalogPathOf(catalogClasses(s),id);
+export function catalogPathsForPart(s,part){
+ if(Array.isArray(part.classIds))return part.classIds.map(id=>catalogPath(s,id)).filter(path=>path.length);
+ const nodes=catalogClasses(s), modelName=labelKey(part.machineModel), machineName=labelKey(part.machine);
+ const roots=modelName?nodes.filter(x=>x.kind==='model'&&labelKey(x.label)===modelName):[];
+ if(modelName&&roots.length!==1)return [];
+ const tools=machineName?nodes.filter(x=>x.kind==='machine'&&labelKey(x.label)===machineName&&(!modelName||x.parentId===roots[0].id)):[];
+ if(tools.length===1)return [catalogPath(s,tools[0].id)];
+ return roots.length?[[roots[0]]]:[];
+}
 export function catalogModelLabels(s,part){
- return [...new Set((part.classIds??[]).map(id=>catalogPath(s,id)[0]?.label).filter(Boolean))];
+ return [...new Set(catalogPathsForPart(s,part).map(path=>path[0]?.label).filter(Boolean))];
 }
 export function catalogInClass(s,part,category){
  if(!category)return true;
- if(category==='unclassified')return !(part.classIds??[]).length;
- return (part.classIds??[]).some(id=>catalogPath(s,id).some(n=>n.id===category));
+ const paths=catalogPathsForPart(s,part);
+ if(category==='unclassified')return !paths.length;
+ return paths.some(path=>path.some(n=>n.id===category));
+}
+export function catalogBranchIds(s,id){
+ const nodes=catalogClasses(s);
+ return new Set(nodes.filter(n=>catalogPath(s,n.id).some(k=>k.id===id)).map(n=>n.id));
 }
 const searchPartText=v=>norm(v).replace(/[\s\-‐‑–—_./]+/g,'');
 export function catalogOffers(s,key,limit=25){
@@ -358,6 +372,16 @@ function editCatalogClass(s,a){
    if(list.some(x=>x.parentId===n.id)||[...s.parts,...(s.removedParts??[]).map(e=>e.record)].some(p=>p.classIds?.includes(n.id)))
     throw Error('先處理這個分類的下層或料件關聯，再移除分類。');
    list.splice(i,1);
+  }else if(a.op==='remove-tree'){
+   const ids=catalogBranchIds(s,n.id);
+   const detach=p=>{
+    if(!p.classIds?.some(id=>ids.has(id)))return p;
+    return {...p,classIds:p.classIds.filter(id=>!ids.has(id))};
+   };
+   s.parts=s.parts.map(detach);
+   if(s.removedParts)s.removedParts=s.removedParts.map(e=>({...e,record:detach(e.record)}));
+   s.catalogClasses=list.filter(c=>!ids.has(c.id));
+   return;
   }else if(a.op==='reorder'){
    if(a.direction!==-1&&a.direction!==1)throw Error('請選擇移動方向。');
    const siblings=list.flatMap((x,j)=>x.parentId===n.parentId?[j]:[]);
@@ -371,7 +395,13 @@ function editCatalogClass(s,a){
 function editCatalogLinks(s,a){
  checkRev(s,a);
  const part=s.parts.find(p=>p.id===a.id);
- if(!part||!['add','replace'].includes(a.mode))throw Error('找不到要關聯的料件。');
+ if(!part||!['add','replace','automatic'].includes(a.mode))throw Error('找不到要關聯的料件。');
+ if(a.mode==='automatic'){
+  if(Object.hasOwn(a,'machineNames')||(a.classIds??[]).length)throw Error('自動分類不能同時指定其他機台。');
+  const {classIds,...auto}=part;
+  s.parts=s.parts.map(x=>x.id===part.id?auto:x);
+  return;
+ }
  const list=[...catalogClasses(s)], chosen=linkIds(list,a.classIds??[]);
  if(Object.hasOwn(a,'machineNames')){
   if(typeof a.machineNames!=='string'||a.machineNames.length>2000||!list.some(n=>n.id===a.modelId&&n.kind==='model'))
