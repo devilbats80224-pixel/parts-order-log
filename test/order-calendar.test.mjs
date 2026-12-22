@@ -22,7 +22,7 @@ test('機型 starts at the left of legacy order layouts, remains editable and se
  s.columnLayout=[{id:'vendor',label:'供應商編碼'},{id:'machine',label:'機台'}];
  assert.deepEqual(layout(s).slice(0,3).map(x=>x.id),['machineModel','vendor','machine']);
  assert.equal(layout(s)[0].label,'機型');
- assert.equal(layout(s,'parts').some(x=>x.id==='machineModel'),false);
+ assert.equal(layout(s,'parts')[0].id,'machineModel');
  let next=save(s,{type:'create',rows:[{partId:'sample-a',qty:1,machineModel:'Fixture A',machine:'TOOL-8'}]});
  let order=next.orders[0];
  assert.deepEqual([order.machineModel,order.machine],['Fixture A','TOOL-8']);
@@ -30,4 +30,29 @@ test('機型 starts at the left of legacy order layouts, remains editable and se
  order=next.orders[0];
  assert.deepEqual([order.machineModel,order.machine],['Fixture B','TOOL-8']);
  assert.equal(filterOrderBatches(next,{query:'Fixture B TOOL-8'}).length,1);
+});
+
+test('order note survives append and is searchable without changing the first opening time',async()=>{
+ const {fresh,save,orderBatches,filterOrderBatches}=await import('../public/model.mjs');
+ const s=fresh(), line={partId:'sample-a',qty:1};
+ save(s,{type:'create',batchNote:'  測試員 供應商回覆  ',rows:[line,line]});
+ const first=orderBatches(s)[0];
+ assert.equal(first.note,'測試員 供應商回覆');
+ save(s,{type:'create',batchId:first.id,batchNote:'不覆蓋',rows:[line]});
+ assert.equal(orderBatches(s)[0].note,first.note);
+ assert.equal(orderBatches(s)[0].openedAt,first.openedAt);
+ assert.equal(filterOrderBatches(s,{query:'測試員 供應商'}).length,1);
+ assert.throws(()=>save(s,{type:'create',batchNote:'x'.repeat(301),rows:[line]}),/過長/);
+});
+
+test('quick status separates whole orders and keeps all rows of an incomplete order',()=>{
+ const date='2026-01-01T12:00:00Z';
+ const s={orders:[
+  {...row('x','mixed',date,'A'),received:true},
+  {...row('y','mixed',date,'B'),received:false},
+  {...row('z','complete',date,'C'),received:true}
+ ]};
+ const pending=filterOrderBatches(s,{orderArrival:'open'});
+ assert.deepEqual(pending.map(g=>[g.id,g.visibleRows.length]),[['mixed',2]]);
+ assert.deepEqual(filterOrderBatches(s,{orderArrival:'received'}).map(g=>g.id),['complete']);
 });

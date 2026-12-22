@@ -76,7 +76,8 @@ const run=async()=>{
 
  const create=await req('state',{type:'part',machine:'DEMO',name:'合成測試耗材',vendor:'DEMO-PRIVATE-A',internal:'DEMO-PRIVATE-B',price:'50.25'},member);
  assert.equal(create.status,200);const part=(await create.json()).parts[0];
- const order=(await (await req('state',{type:'create',rows:[{partId:part.id,qty:3}]},member)).json()).orders[0];
+ const order=(await (await req('state',{type:'create',batchNote:'授權成員合成備註',rows:[{partId:part.id,qty:3}]},member)).json()).orders[0];
+ assert.equal(order.batchNote,'授權成員合成備註');
  assert.equal(order.totalCents,15075);
  const addedOffer=await req('state',{type:'part',machine:'ALT-PG',name:'合成第二供應料件',vendor:'DEMO-PRIVATE-ALT',internal:part.internal,price:'17.20'},member);
  assert.equal(addedOffer.status,200);

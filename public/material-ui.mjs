@@ -6,7 +6,7 @@ export function materialSheet({state,open,close,fail,msg,mutate,editor,esc,batch
  let rows=[], mapping={}, header=0, review=[], sheet=0;
  const groups=numberedOrderBatches(state).reverse();
  let batchId=initialBatchId;
- const batchName=g=>orderNumberLabel(g.number)+'｜'+formatOpenedAt(g.openedAt)+'｜'+g.rows.length+' 筆';
+ const batchName=g=>orderNumberLabel(g.number)+'｜'+formatOpenedAt(g.openedAt)+'｜'+g.rows.length+' 筆'+(g.note?'｜'+g.note.slice(0,48):'');
  const host=()=>editor.querySelector('#material-content');
  const cols=layout(state), labels=new Map(cols.map(c=>[c.id,c.label]));
  const customIds=new Set(state.fields.map(x=>x.id));

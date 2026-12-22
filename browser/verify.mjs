@@ -54,6 +54,7 @@ try{
  assert.equal(await row.locator('input').first().getAttribute('name'),'machineModel');
  assert.equal(await row.getByLabel('料號',{exact:true}).evaluate(el=>el===document.activeElement),true);
  await row.getByLabel('機型',{exact:true}).fill('Fixture First Machine Model');
+ await page.locator('textarea[name=batchNote]').fill('只給合成測試的備註');
  assert.equal(await row.getByLabel('料號',{exact:true}).evaluate(el=>el.required),true);
  await row.getByLabel('料號',{exact:true}).fill('DEMO-T-101');
  await row.getByText('清潔墊（示範） · NT$ 125.00').waitFor();
@@ -66,6 +67,7 @@ try{
  await row.locator('summary').click();
  await row.getByLabel('請購人').fill('示範員');
  await page.getByRole('button',{name:'＋ 新增一列'}).click();
+ assert.equal(await page.locator('textarea[name=batchNote]').inputValue(),'只給合成測試的備註');
  const row2=page.locator('[data-row="1"]');
  await row2.getByLabel('料號',{exact:true}).fill('DEMO-P-102');
  await row2.getByText('密封環（示範） · NT$ 480.00').waitFor();
@@ -97,6 +99,7 @@ try{
  await same.getByText('MR-2',{exact:true}).waitFor();
  assert.equal(await same.getByText('STALE-MR',{exact:true}).count(),0);
  const batch=page.locator('#orders [data-batch-id]').filter({hasText:'清潔墊（示範）'});
+ await batch.locator('[data-order-note]').getByText('只給合成測試的備註',{exact:false}).waitFor();
  await batch.getByText('本單合計：NT$ 1,335.00',{exact:true}).waitFor();
  await batch.getByRole('button',{name:/單新增一列/}).click();
  const append=page.locator('#orders-draft [data-row="0"]');
@@ -189,7 +192,8 @@ try{
  assert.equal(await oldOrder.locator('[data-column-value="machineModel"]').textContent(),'Fixture edited model');
  await page.getByRole('button',{name:'料號庫',exact:true}).click();
  const catalog=page.locator('#parts [data-part-id]').filter({hasText:'清潔墊（示範）'});
- assert.equal(await page.locator('#parts thead .header-name').first().textContent(),'機台');
+ assert.equal(await page.locator('#parts thead .header-name').first().textContent(),'機型');
+ assert.equal(await page.locator('#parts thead .header-name').nth(1).textContent(),'機台');
  assert.equal(await page.locator('#parts [data-column-head="vendor"] .header-name').textContent(),'廠商料號');
  assert.equal(await page.locator('#parts [data-part-id]').count(),3);
  assert.equal(await page.locator('#parts .table-wrap').evaluate(e=>e.scrollWidth>e.clientWidth),true);
@@ -207,8 +211,8 @@ try{
  const pos=await desktop.locator('#parts [data-column-head]').filter({hasText:'物料位置'}).getAttribute('data-column-head');
  await drag(desktop,'parts',pos,'machine');
  await page.reload();await page.getByRole('button',{name:'料號庫',exact:true}).click();
- assert.equal(await page.locator('#parts thead .header-name').first().textContent(),'物料位置');
- assert.equal(await catalog.locator('td').first().textContent(),'架位 A1');
+ assert.equal(await page.locator('#parts thead .header-name').nth(1).textContent(),'物料位置');
+ assert.equal(await catalog.locator('td').nth(1).textContent(),'架位 A1');
  await page.getByRole('button',{name:'訂單追蹤',exact:true}).click();
  assert.equal(await page.locator('#orders thead .header-name').nth(1).textContent(),'供應商編碼');
  assert.equal(await page.locator('#orders thead').getByText('物料位置',{exact:true}).count(),0);
@@ -216,6 +220,7 @@ try{
  // Same internal code with multiple supplier options in the real order form.
  await page.getByRole('button',{name:'料號庫',exact:true}).click();
  await page.getByRole('button',{name:'新增料件'}).click();
+ await page.getByLabel('機型',{exact:true}).fill('Fixture supplier model');
  await page.getByLabel('機台（可自行輸入）',{exact:true}).fill('替代供應機台');
  await page.getByLabel('品名',{exact:true}).fill('清潔墊替代供應');
  await page.getByLabel('廠商料號',{exact:true}).fill('V-ALT-BROWSER');
@@ -223,6 +228,7 @@ try{
  await page.getByLabel('單價（NT$）',{exact:true}).fill('89.90');
  await page.getByRole('button',{name:'儲存料件'}).click();
  await page.locator('#parts tbody').getByText('V-ALT-BROWSER',{exact:true}).waitFor();
+ await page.locator('#parts tbody').getByText('Fixture supplier model',{exact:true}).waitFor();
  await page.getByRole('button',{name:'＋ 新增訂單'}).click();
  const supply=page.locator('[data-row="0"]');
  await supply.getByLabel('料號',{exact:true}).fill('DEMO-T-101');
@@ -393,9 +399,9 @@ try{
  const partTotal=(await json()).parts.length;
  await page.reload();
  await page.getByRole('button',{name:'料號庫',exact:true}).click();
- await page.locator('#cat-model').selectOption(model.id);
- await page.locator('#cat-machine').selectOption(catTool.id);
- await page.locator('#cat-module').selectOption(chamber.id);
+ await page.getByRole('button',{name:'Fixture Endura',exact:true}).click();
+ await page.getByRole('button',{name:'Fixture Tool A',exact:true}).click();
+ await page.getByRole('button',{name:'Fixture Preclean',exact:true}).click();
  assert.equal(await page.locator('#parts [data-part-id]').count(),0);
  await page.getByRole('button',{name:'連結既有料件'}).click();
  await page.getByLabel('料號或品名').fill(' ＤＥＭＯ t 101 ');
@@ -410,8 +416,9 @@ try{
  const linked=await json(), linkedPart=linked.parts.find(x=>x.id==='sample-a');
  assert.equal(linked.parts.length,partTotal);
  assert.equal(linkedPart.classIds.length,3);
- const toolB=linked.catalogClasses.find(x=>x.label==='Fixture Tool B');
- await page.locator('#cat-machine').selectOption(toolB.id);
+ await page.locator('.catalog-crumb[data-class-pick="'+model.id+'"]').click();
+ await page.getByRole('button',{name:'Fixture Tool B',exact:true}).click();
+ assert.equal(await catRow.locator('[data-column-value="machineModel"]').textContent(),'Fixture Endura');
  await catRow.waitFor();
  await page.getByRole('button',{name:'＋ 新增訂單'}).click();
  const rowSuggest=page.locator('#orders-draft [data-row="0"]');
