@@ -492,9 +492,9 @@ try{
  await desktop.reload();
  await desktop.getByRole('button',{name:'料號庫',exact:true}).click();
  await desktop.getByRole('button',{name:'＋ 新增分類',exact:true}).click();
- await desktop.getByLabel('分類層級',{exact:true}).selectOption('machine');
+ await desktop.getByRole('combobox',{name:'分類層級',exact:true}).selectOption('machine',{timeout:8000});
  assert.equal(await desktop.locator('#class-initial-machines').isVisible(),false);
- await desktop.getByLabel('分類層級',{exact:true}).selectOption('model');
+ await desktop.getByRole('combobox',{name:'分類層級',exact:true}).selectOption('model',{timeout:8000});
  await desktop.getByRole('checkbox',{name:/Fixture Tool A.*Fixture Endura.*只建立機台分類/}).check();
  await desktop.getByLabel('分類名稱',{exact:true}).fill('Fixture New Desktop Model');
  await desktop.getByLabel('手動輸入多台機台',{exact:true}).fill('"Desktop Tool" DT2');

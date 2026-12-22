@@ -301,7 +301,7 @@ function categoryEditor(node){
   <small class="hint">同一台只建立一次。名稱本身有空格時，用雙引號包住，例如「&quot;Tool A&quot;」。</small>
   <p id="class-machine-preview" class="hint" aria-live="polite"></p></fieldset>`;
  open(node?'編輯分類':'新增分類','<form id="class-editor">'+
-  '<label>分類層級<select name="kind" '+(node?'disabled':'')+'>'+
+  '<label>分類層級<select name="kind" aria-label="分類層級" '+(node?'disabled':'')+'>'+
   Object.entries(classKinds).map(([k,v])=>catalogOption(k,v,k===kind)).join('')+'</select></label>'+
   '<label id="class-parent-label">上層分類<select name="parentId"></select></label>'+
   input('分類名稱','className',node?.label??'','required maxlength="80"')+initialMachines+
