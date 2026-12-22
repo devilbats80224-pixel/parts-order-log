@@ -1,6 +1,6 @@
 import pg from 'pg';
 import {X509Certificate} from 'node:crypto';
-import {save,orderBatches,orderGroupId} from '../public/model.mjs';
+import {save,numberedOrderBatches,orderGroupId} from '../public/model.mjs';
 export class AccessError extends Error{
  constructor(status,message){super(message);this.status=status;}
 }
@@ -24,9 +24,11 @@ export function connect(connectionString,tls=true,ca){
 const structural=new Set(['field','field-order','column-layout','field-remove','field-restore','column-visibility','row-remove','row-restore','catalog-class']);
 function memberView(state,role){
  if(role==='owner')return state;
- const {removedOrders,removedParts,removedFields,...visible}=state;
- // Show the same opening timestamp to members, without disclosing removed rows.
- const opened=new Map(orderBatches(state).map(g=>[g.id,g.openedAt]));
+ const {removedOrders,removedParts,removedFields,orderNumbers,...visible}=state;
+ // Both roles see identical numbers and opening times for active orders only.
+ const groups=numberedOrderBatches(state);
+ const opened=new Map(groups.map(g=>[g.id,g.openedAt]));
+ visible.orderNumbers=Object.fromEntries(groups.map(g=>[g.id,g.number]));
  visible.orders=visible.orders.map(o=>({...o,batchOpenedAt:opened.get(orderGroupId(o))??null}));
  for(const scope of ['orders','parts']){
   const removed=new Set((removedFields?.[scope]??[]).map(x=>x.field.id));
