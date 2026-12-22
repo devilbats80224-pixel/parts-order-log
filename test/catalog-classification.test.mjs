@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as m from '../public/model.mjs';
+
+const save=(s,a)=>m.save(s,{baseRevision:s.revision,...a});
+const node=(s,kind,label,parentId='')=>{
+ save(s,{type:'catalog-class',op:'create',kind,label,parentId});return s.catalogClasses.at(-1);
+};
+
+test('one offer can link to several machine/module paths and be reused via either code prefix',()=>{
+ const s=m.fresh();
+ const model=node(s,'model','Endura');
+ const a=node(s,'machine','Tool A',model.id);
+ const b=node(s,'machine','Tool B',model.id);
+ const mod=node(s,'module','Preclean',a.id);
+ const p=s.parts[0];
+ save(s,{type:'catalog-links',id:p.id,mode:'add',classIds:[mod.id]});
+ save(s,{type:'catalog-links',id:p.id,mode:'add',modelId:model.id,machineNames:'tool b、Tool C\nTool B'});
+ assert.equal(s.parts.length,3);
+ assert.deepEqual(m.catalogOffers(s,'demo-p-1').map(x=>x.id),['sample-a','sample-b','sample-c']);
+ assert.deepEqual(m.catalogOffers(s,'DEMO-T-101').map(x=>x.id),[p.id]);
+ assert.deepEqual(m.catalogOffers(s,'P-101').map(x=>x.id),[p.id]);
+ assert.deepEqual(m.catalogOffers(s,' ＤＥＭＯ t 101 ').map(x=>x.id),[p.id]);
+ assert.deepEqual(m.catalogOffers(s,'清潔').map(x=>x.id),[p.id]);
+ assert.equal(m.catalogInClass(s,s.parts[0],a.id),true);
+ assert.equal(m.catalogInClass(s,s.parts[0],b.id),true);
+ assert.equal(m.catalogInClass(s,s.parts[0],mod.id),true);
+ const c=s.catalogClasses.find(n=>n.label==='Tool C');
+ assert.equal(m.catalogInClass(s,s.parts[0],c.id),true);
+ assert.equal(s.parts[0].machine,p.machine,'catalog links never change the purchasing default');
+ save(s,{type:'catalog-class',op:'rename',id:b.id,label:'New B'});
+ assert.equal(m.catalogInClass(s,s.parts[0],b.id),true);
+ save(s,{type:'catalog-links',id:p.id,mode:'replace',classIds:[mod.id,b.id]});
+ assert.equal(m.catalogInClass(s,s.parts[0],c.id),false);
+});
+
+test('legacy is unclassified; memberships are durable, validated and do not change old order snapshots',()=>{
+ const s=m.fresh(), model=node(s,'model','Tool Model'), tool=node(s,'machine','Tool A',model.id);
+ assert.equal(m.catalogInClass(s,s.parts[0],'unclassified'),true);
+ save(s,{type:'create',rows:[{partId:'sample-a',qty:1}]});const saved=structuredClone(s.orders[0]);
+ save(s,{type:'catalog-links',id:'sample-a',mode:'add',classIds:[tool.id]});
+ assert.throws(()=>save(s,{type:'catalog-links',id:'sample-a',mode:'replace',classIds:[model.id]}),/機台|模組/);
+ assert.throws(()=>save(s,{type:'catalog-class',op:'remove',id:tool.id}),/關聯/);
+ assert.throws(()=>m.save(s,{type:'catalog-links',id:'sample-a',mode:'replace',classIds:[],baseRevision:s.revision-1}),/更新/);
+ const part=s.parts[0];
+ save(s,{type:'part',id:part.id,name:'新名稱',machine:part.machine,vendor:part.vendor,internal:part.internal,price:'12.50'});
+ assert.deepEqual(s.parts[0].classIds,[tool.id]);
+ assert.deepEqual(s.orders[0],saved);
+ save(s,{type:'part',name:'新零件',machine:'Tool A',vendor:'001020',price:'3',classId:tool.id});
+ assert.equal(m.catalogOffers(s,'0010')[0].vendor,'001020');
+ assert.equal(m.catalogInClass(s,s.parts.at(-1),tool.id),true);
+});
+
+test('flexible suggestions never loosen exact Excel matching or merge different offers',async()=>{
+ const s=m.fresh();
+ save(s,{type:'part',machine:'SIM',name:'第一選項',vendor:'00-123',price:'1'});
+ save(s,{type:'part',machine:'SIM',name:'第二選項',vendor:'00123',price:'1'});
+ const [a,b]=s.parts.slice(-2);
+ assert.deepEqual(m.catalogOffers(s,'00123').map(p=>p.id),[a.id,b.id]);
+ save(s,{type:'create',rows:[{partId:a.id,qty:1}]});
+ const {previewRows}=await import('../public/material-import.mjs');
+ const [closeButNotExact]=previewRows([{line:2,cells:['00123','123']}],{part:0,mr:1},s.orders);
+ assert.deepEqual(closeButNotExact.candidates,[]);
+ assert.throws(()=>save(s,{type:'create',rows:[{partId:a.id,qty:1,key:'00123'}]}),/不符/);
+});

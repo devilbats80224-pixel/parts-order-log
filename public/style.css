@@ -40,3 +40,11 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .inline-draft td,.inline-draft th{vertical-align:top}.inline-draft .table-wrap{margin:0}.catalog-entry{display:flex;gap:8px;padding:7px;width:max-content;min-width:100%}.catalog-entry label{min-width:128px}
 .saved-batch{background:#e7eee1!important}.saved-batch-content{position:sticky;left:9px;display:inline-flex;gap:7px;align-items:center;padding:3px 0;flex-wrap:wrap;max-width:min(100%,calc(100vw - 48px));white-space:normal}
 #draft-error{color:#8a1c16;background:#ffe7e2;padding:6px 8px;border-radius:5px}
+
+.catalog-filters{display:flex;align-items:end;gap:8px;flex-wrap:wrap;padding:8px 0}
+.catalog-filters select{min-width:125px;max-width:100%}
+.catalog-links,#reuse-results{max-height:230px;overflow:auto;display:grid;gap:4px;margin:8px 0}
+.catalog-offer{min-height:42px;text-align:left;white-space:normal}
+.catalog-linked-paths{display:block;max-width:240px;white-space:normal;color:var(--green)}
+#part-links-form textarea{width:100%;min-height:66px}
+@media(max-width:550px){.catalog-filters>label{min-width:0;flex:1 1 100px}.catalog-filters select{width:100%;min-width:0}}

@@ -148,6 +148,17 @@ const run=async()=>{
  const removedPart=await write(archivePart);assert.equal(removedPart.parts.some(p=>p.id===part.id),false);
  const backPart=await write({type:'row-restore',scope:'parts',id:part.id,baseRevision:removedPart.revision});
  assert.equal(backPart.orders.find(o=>o.id===A.id).partId,part.id);
+ const addModel={type:'catalog-class',op:'create',kind:'model',label:'Fixture Model',parentId:'',baseRevision:backPart.revision};
+ assert.equal((await req('state',addModel,member)).status,403);
+ const models=await write(addModel), fixtureModel=models.catalogClasses[0];
+ const machines=await write({type:'catalog-class',op:'create',kind:'machine',label:'Fixture A',parentId:fixtureModel.id,baseRevision:models.revision});
+ const fixtureTool=machines.catalogClasses.at(-1);
+ const attach={type:'catalog-links',mode:'add',id:part.id,classIds:[fixtureTool.id],baseRevision:machines.revision};
+ assert.equal((await req('state',{...attach,modelId:fixtureModel.id,machineNames:'Fixture B'},member)).status,403);
+ const beforeLinks=await getState(member);
+ const linked=await write(attach,member);
+ assert.deepEqual(linked.parts.find(p=>p.id===part.id).classIds,[fixtureTool.id]);
+ assert.deepEqual(linked.orders,beforeLinks.orders);
  const record=(await (await req('invites',undefined,owner)).json()).invites[0];
  assert.equal((await req('revoke',{id:record.id},owner)).status,200);
  assert.equal((await req('state',undefined,member)).status,401);
