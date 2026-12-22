@@ -163,7 +163,14 @@ const run=async()=>{
  const linked=await write(attach,member);
  assert.deepEqual(linked.parts.find(p=>p.id===part.id).classIds,[fixtureTool.id]);
  assert.deepEqual(linked.orders,beforeLinks.orders);
- const machineList={type:'catalog-machines',id:part.id,names:'"Fixture A" NEW-SCOPED',defaultMachine:'Fixture A',baseRevision:linked.revision};
+ const catalogBulk={type:'catalog-import',baseRevision:linked.revision,newFields:[],rows:[{line:3,id:part.id,values:{
+  vendor:linked.parts.find(p=>p.id===part.id).vendor,compatibilityNote:'合成批次試表'}}]};
+ assert.equal((await req('state',catalogBulk,member)).status,403);
+ assert.deepEqual((await getState(owner)).orders,linked.orders);
+ const bulkResult=await write(catalogBulk,owner);
+ assert.equal(bulkResult.parts.find(p=>p.id===part.id).compatibilityNote,'合成批次試表');
+ assert.deepEqual(bulkResult.orders,linked.orders);
+ const machineList={type:'catalog-machines',id:part.id,names:'"Fixture A" NEW-SCOPED',defaultMachine:'Fixture A',baseRevision:bulkResult.revision};
  const createMachine={...machineList,newMachineModels:{'NEW-SCOPED':fixtureModel.id}};
  assert.equal((await req('state',createMachine,member)).status,403);
  const scoped=await write(createMachine,owner);

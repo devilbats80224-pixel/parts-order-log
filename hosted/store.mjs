@@ -21,7 +21,7 @@ export function connect(connectionString,tls=true,ca){
  url.search='';
  return new pg.Pool({connectionString:url.href,ssl:tls?tlsOptions(ca):undefined,max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000});
 }
-const structural=new Set(['field','field-order','column-layout','field-remove','field-restore','column-visibility','row-remove','row-restore','catalog-class']);
+const structural=new Set(['field','field-order','column-layout','field-remove','field-restore','column-visibility','row-remove','row-restore','catalog-class','catalog-import']);
 function memberView(state,role){
  if(role==='owner')return state;
  const {removedOrders,removedParts,removedFields,orderNumbers,...visible}=state;

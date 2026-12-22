@@ -612,12 +612,130 @@ function editCatalogLinks(s,a){
  s.parts=s.parts.map(x=>x.id===part.id?{...x,classIds,...(compatibilityNote===undefined?{}:{compatibilityNote})}:x);
 }
 
+// Workbook cells usually carry one machine label, which may have spaces.
+// Split only listed separators outside quoted labels; never infer more tools.
+export function catalogWorkbookList(value){
+ if(typeof value!=='string'||value.length>2000)throw Error('機台或模組清單太長。');
+ const values=[];let buf='',quoted=false;
+ const push=()=>{if(buf.trim())values.push(buf.trim());buf='';};
+ for(let i=0;i<value.length;i++){
+  const c=value[i];
+  if(c==='"'){
+   if(quoted&&value[i+1]==='"'){buf+='"';i++;}
+   else quoted=!quoted;
+  }else if(!quoted&&/[,，、;；\n\r]/u.test(c))push();
+  else buf+=c;
+ }
+ if(quoted)throw Error('機台或模組清單有未關閉的引號。');
+ push();return [...new Set(values)];
+}
+export function catalogImportMatches(s,values={}){
+ const vendor=norm(values.vendor), internal=norm(values.internal);
+ if(vendor){
+  const exact=s.parts.filter(p=>p.vendor&&norm(p.vendor)===vendor);
+  return exact.length?exact:internal?s.parts.filter(p=>!p.vendor&&norm(p.internal)===internal):[];
+ }
+ return internal?s.parts.filter(p=>norm(p.internal)===internal):[];
+}
+function importCatalog(s,a){
+ checkRev(s,a);
+ checkKeys(a,['type','baseRevision','rows','newFields']);
+ if(!Array.isArray(a.rows)||!a.rows.length||a.rows.length>150||!Array.isArray(a.newFields)||a.newFields.length>20)
+  throw Error('請選擇 1 至 150 筆料件，最多新增 20 個欄位。');
+ // Preserve the original on every error, including failures late in a batch.
+ const next=structuredClone(s),fields=new Map(),seen=new Set(),seenLines=new Set();
+ const allowed=['machineModel','machine','name','vendor','internal','price','compatibilityNote'];
+ for(const q of a.newFields){
+  checkKeys(q,['key','label']);
+  if(!/^new:\d{1,3}$/.test(q.key??'')||fields.has(q.key))throw Error('新增欄位對應不正確。');
+  const label=textFor(q.label,30);
+  if(!a.rows.some(r=>object(r?.values)&&Object.hasOwn(r.values,q.key)))throw Error('新欄位在這批沒有資料。');
+  save(next,{type:'field',scope:'parts',label});
+  fields.set(q.key,customFields(next,'parts').at(-1).id);
+ }
+ const nodes=[...catalogClasses(next)];
+ const findOrCreate=(kind,parentId,label)=>{
+  label=categoryLabel(label);
+  let node=nodes.find(n=>n.kind===kind&&n.parentId===parentId&&labelKey(n.label)===labelKey(label));
+  if(node)return node.id;
+  if(nodes.length>=1000)throw Error('分類已達上限。');
+  node={id:id(),kind,parentId,label,explicitOnly:true};
+  checkClass(nodes,node);nodes.push(node);
+  return node.id;
+ };
+ for(const row of a.rows){
+  try{
+   checkKeys(row,['line','id','values','classIds','classPaths']);
+   if(!Number.isSafeInteger(row.line)||row.line<1||row.line>1048576||seenLines.has(row.line))throw Error('列號重複或無效。');
+   seenLines.add(row.line);
+   const scalar={},custom={};
+   const customIds=new Set(customFields(s,'parts').map(f=>f.id));
+   checkKeys(row.values,[...allowed,...customIds,...fields.keys()]);
+   for(const [k,v] of Object.entries(row.values)){
+    const val=textFor(v,k==='machine'?2000:k==='compatibilityNote'||!allowed.includes(k)?500:120);
+    if(!val)throw Error('空白不能覆蓋原資料。');
+    if(allowed.includes(k))scalar[k]=val;
+    else custom[fields.get(k)??k]=val;
+   }
+   if(!scalar.vendor&&!scalar.internal)throw Error('至少需要一種料號。');
+   const candidates=catalogImportMatches(s,scalar);
+   const current=row.id?candidates.find(p=>p.id===row.id):null;
+   if(row.id&&(!current||seen.has(row.id)))throw Error('原料件不符，或同一料件在 Excel 出現多次。');
+   if(!current&&!scalar.vendor&&candidates.length)throw Error('台積料號已有供應料件。請選擇要更新的料件，或填不同的廠商料號再新增。');
+   if(current)seen.add(current.id);
+   const p={...current,id:current?.id??id()};
+   for(const k of ['machineModel','name','vendor','internal','compatibilityNote'])if(Object.hasOwn(scalar,k))p[k]=scalar[k];
+   p.vendor??='';p.internal??='';p.machineModel??='';
+   if(scalar.price!==undefined)p.cents=money(scalar.price);
+   if(!Number.isSafeInteger(p.cents))throw Error('新增料件要先填單價。');
+   if(Object.keys(custom).length)p.custom=customPatch(next,p.custom,custom,'parts');
+   if(row.classIds!==undefined&&row.classPaths!==undefined)throw Error('分類只能選一種帶入方式。');
+   let selected=[];
+   if(row.classIds!==undefined)selected=linkIds(nodes,row.classIds);
+   if(row.classPaths!==undefined){
+    if(!Array.isArray(row.classPaths)||!row.classPaths.length||row.classPaths.length>35)throw Error('新增分類路徑格式不正確。');
+    const sourceMachines=(scalar.machine?catalogWorkbookList(scalar.machine):[]).map(labelKey);
+    for(const path of row.classPaths){
+     if(!Array.isArray(path)||![2,3].includes(path.length)||!scalar.machineModel||labelKey(path[0])!==labelKey(scalar.machineModel)||
+       !sourceMachines.includes(labelKey(path[1])))throw Error('新增的分類需與此列機型和機台相同。');
+     const model=findOrCreate('model','',path[0]),machine=findOrCreate('machine',model,path[1]);
+     selected.push(path.length===3?findOrCreate('module',machine,path[2]):machine);
+    }
+   }
+   if(selected.length){
+    const prior=(current?catalogPathsForPart(s,current):[]).map(path=>path.at(-1).id);
+    const ids=[...new Set([...prior,...selected])];
+    const parentIds=new Set(ids.flatMap(k=>catalogPathOf(nodes,k).slice(0,-1).map(x=>x.id)));
+    p.classIds=linkIds(nodes,ids.filter(k=>!parentIds.has(k)));
+   }
+   if(scalar.machine||selected.length){
+    const imported=scalar.machine?catalogWorkbookList(scalar.machine).map(machineInlineLabel):[];
+    const linked=(p.classIds??[]).flatMap(k=>catalogPathOf(nodes,k)).filter(n=>n.kind==='machine').map(n=>n.label);
+    const prior=current?catalogMachineLabels(s,current):[];
+    const all=[...new Map([...prior,...imported,...linked].map(x=>[labelKey(x),x])).values()];
+    if(!all.length||all.length>100)throw Error('每筆料件請保留 1 到 100 台機台。');
+    const linkedKeys=new Set(linked.map(labelKey));
+    p.inlineMachines=all.filter(x=>!linkedKeys.has(labelKey(x)));
+    p.machine=current?.machine||imported[0]||all[0];
+   }
+   if(!p.machine&&!p.inlineMachines)throw Error('新增料件要先填機台。');
+   stockValid(next,p);
+   next.parts=current?next.parts.map(x=>x.id===p.id?p:x):[...next.parts,p];
+  }catch(e){throw Error('第 '+(Number.isSafeInteger(row?.line)?row.line:'?')+' 列：'+e.message);}
+ }
+ s.parts=next.parts;
+ if(next.catalogFields)s.catalogFields=next.catalogFields;
+ if(nodes.length||s.catalogClasses)s.catalogClasses=nodes;
+}
+
 export function save(s,a){
  // Capture the current visible labels before a create/remove/restore can alter
  // the legacy projection. The existing ledger transaction persists them.
  const preserveNumbers=a.type==='create'||(a.scope==='orders'&&['row-remove','row-restore'].includes(a.type));
  const priorNumbers=preserveNumbers?Object.fromEntries(orderNumbersFor(s)):null;
- if(a.type==='catalog-class'){
+ if(a.type==='catalog-import'){
+   importCatalog(s,a);
+ }else if(a.type==='catalog-class'){
    editCatalogClass(s,a);
  }else if(a.type==='catalog-links'){
    editCatalogLinks(s,a);

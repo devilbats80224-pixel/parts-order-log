@@ -83,6 +83,7 @@ function table(rows,scope,{groups=[],filtering=false}={}){
     '<div class="order-actions"><strong>本單合計：NT$ '+fmt(g.totalCents)+'</strong>'+
     (g.visibleRows.length!==g.rows.length?'<span class="hint">包含篩選未顯示列</span>':'')+
     '<button type="button" data-batch-import="'+esc(g.id)+'">匯入這張單的 Excel</button>'+
+    '<button type="button" data-batch-export="'+esc(g.id)+'">匯出整張單 Excel</button>'+
     '<button type="button" data-batch-add="'+esc(g.id)+'" aria-label="'+esc(orderName)+'新增一列">＋ 新增一列</button></div>')+'</section>';
  };
  const positions=new Map(groups.map((g,i)=>[g.id,i]));
@@ -532,6 +533,7 @@ function editPartLinks(id){
 function hasOrderFilters(){return !!($('order-from').value||$('order-to').value||$('search').value.trim()||selectedOrderStatus!=='all');}
 function render(){
  const openCount=state.orders.filter(o=>!o.received).length;
+ $('catalog-import-button').hidden=!owner();
  $('counts').innerHTML=[['訂單筆數',state.orders.length],['待到料',openCount],['已到料',state.orders.length-openCount],['料號庫',state.parts.length]].map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('');
  $('machine-list').innerHTML=[...new Set(state.parts.flatMap(p=>[p.machine,...catalogMachineLabels(state,p)]).concat(state.orders.map(o=>o.machine)).filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('');
  $('machine-model-list').innerHTML=[...new Set([...catalogClasses(state).filter(c=>c.kind==='model').map(c=>c.label),...state.orders.map(o=>o.machineModel),...state.parts.map(p=>p.machineModel)].filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('');
@@ -700,6 +702,34 @@ const openMaterial=async(batchId='')=>{
 };
 
 $('material-import-button').onclick=()=>openMaterial();
+$('catalog-import-button').onclick=async()=>{
+ if(!state||busy||!owner()||!await webRelease.check())return;
+ try{const {catalogImportSheet}=await import('./catalog-import-ui.mjs');await refresh();catalogImportSheet({state,open,close,fail,msg,mutate,editor:$('editor'),esc});}
+ catch(e){msg(e.message,true);}
+};
+async function offerOrderWorkbook(batchId=''){
+ if(!state||busy||!await webRelease.check())return;
+ try{
+  const {workbookForOrders,xlsxOrderMime}=await import('./order-export.mjs');
+  const filters={from:$('order-from').value,to:$('order-to').value,query:$('search').value,orderArrival:selectedOrderStatus};
+  open('匯出訂單 Excel',(batchId?
+    '<p class="hint">整張訂單會匯出，包含目前篩選沒顯示的列。</p>':
+    '<label>匯出範圍<select id="order-export-scope"><option value="filtered">目前篩選結果</option><option value="all">全部訂單</option></select></label>')+
+    '<p class="hint">包含目前可見欄位、開單時間與小計。檔案直接儲存在你的裝置。</p>'+
+    '<div class="form-actions"><button type="button" id="order-export-cancel">取消</button><button type="button" class="primary" id="order-export-download">下載 .xlsx</button></div>');
+  $('order-export-cancel').onclick=close;
+  $('order-export-download').onclick=()=>{
+   try{
+    const {bytes,filename,rowCount}=workbookForOrders(state,{scope:batchId?'batch':$('order-export-scope').value,filters,batchId});
+    const url=URL.createObjectURL(new Blob([bytes],{type:xlsxOrderMime}));
+    const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;document.body.append(anchor);
+    anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);close();msg('已產生 '+rowCount+' 筆訂單的 Excel。');
+   }catch(e){fail(e.message);}
+  };
+ }catch(e){msg(e.message,true);}
+}
+$('order-export-button').onclick=()=>offerOrderWorkbook();
+
 
 for(const scope of ['orders','parts']){
  $(scope).onclick=e=>{
@@ -720,6 +750,7 @@ for(const scope of ['orders','parts']){
    return;
   }
   if(b.dataset.batchImport){openMaterial(b.dataset.batchImport);return;}
+  if(b.dataset.batchExport){offerOrderWorkbook(b.dataset.batchExport);return;}
   if(b.dataset.batchAdd){begin(undefined,b.dataset.batchAdd);return;}
   if(b.dataset.partLinks){editPartLinks(b.dataset.partLinks);return;}
   if(b.dataset.use){begin(activeParts(state).find(x=>x.id===b.dataset.use));return;}
