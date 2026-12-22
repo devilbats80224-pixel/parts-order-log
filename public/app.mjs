@@ -1,5 +1,7 @@
 import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineInput,catalogMachineEditPlan,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
+import {mountReleaseClient} from './release-client.mjs';
+const webRelease=mountReleaseClient();
 let state,draft=null,busy=false;
 const batchFold=new Map(), periodFold=new Map(), orderScroll=new Map();
 const searchBatchFold=new Map(),searchPeriodFold=new Map();let filterSignature='';
@@ -162,7 +164,10 @@ function bindGridHeader(scope,wrap){
   if(other)reorder(scope,h.dataset.handle,other.id,orderId);
  });
 }
-function startCell(scope,button){
+function startCell(scope,button,verified=false){
+ if(!verified&&!webRelease.current()){
+  void webRelease.check().then(ok=>{if(ok&&button.isConnected)startCell(scope,button,true);});return;
+ }
  const td=button.closest('td'),tr=td.closest('tr'),id=tr.dataset.orderId||tr.dataset.partId;
  const row=getRows(scope).find(x=>x.id===id),key=button.dataset.cell,col=columnSet(scope).find(c=>c.id===key);
  if(!row||!col||busy)return;
@@ -555,10 +560,11 @@ function render(){
 }
 async function refresh(){const r=await fetch('/api/state');if(!r.ok)throw Error('無法讀取訂單。');state=await r.json();render();}
 async function mutate(a,then,presentError){
- if(busy)return; busy=true;
+ if(busy)return; busy=true;msg('');
  const locked=[...document.querySelectorAll('input[data-arrival]:not(:disabled), #editor button:not(:disabled), .cell-form button:not(:disabled), .grid-controls button:not(:disabled), #orders-draft button:not(:disabled), #parts-draft button:not(:disabled)')];
  locked.forEach(el=>el.disabled=true);
  try{
+  if(!await webRelease.check({force:true}))return;
   const r=await fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)});
   const out=await r.json();if(!r.ok)throw Error(out.error||'儲存失敗。');
   state=out;render();busy=false;then?.();
@@ -688,6 +694,7 @@ $('orders-restore').onclick=()=>state&&gridOptions('orders','restore');
 $('parts-restore').onclick=()=>state&&gridOptions('parts','restore');
 const openMaterial=async(batchId='')=>{
  if(!state||busy)return;
+ if(!await webRelease.check())return;
  try{const {materialSheet}=await import('./material-ui.mjs');await refresh();if(batchId&&!orderBatches(state).some(g=>g.id===batchId))return msg('找不到要匯入的訂單。',true);materialSheet({state,open,close,fail,msg,mutate,editor:$('editor'),esc,batchId});}
  catch(e){msg(e.message,true);}
 };

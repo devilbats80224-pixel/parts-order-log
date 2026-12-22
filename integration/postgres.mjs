@@ -7,6 +7,7 @@ import {chromium} from 'playwright';
 import {connect,store} from '../hosted/store.mjs';
 import {handler} from '../hosted/handler.mjs';
 import {workbookFixture} from '../browser/material-fixture.mjs';
+import {sendWebAsset,siteFiles} from '../static-web.mjs';
 import {layout,orderBatches,visibleLayout} from '../public/model.mjs';
 const origin='https://parts-test.invalid';
 const own=randomBytes(32).toString('base64url'), hash=createHash('sha256').update(own).digest('hex');
@@ -17,11 +18,9 @@ if(url.hostname!=='127.0.0.1'||url.username!=='postgres'||url.pathname!=='/parts
 const admin=new pg.Pool({connectionString:fixture});
 let pool,server,browser;
 const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
-const assets={'/':'index.html','/app.mjs':'app.mjs','/model.mjs':'model.mjs','/sharing.mjs':'sharing.mjs','/style.css':'style.css'};
-for(const x of ['material-import.mjs','material-ui.mjs','xlsx-reader.mjs','vendor/fflate.mjs'])assets['/'+x]=x;
 const run=async()=>{
- assert.equal(config.outputDirectory,'public');assert.equal(config.buildCommand,'npm run build');
- for(const path of Object.values(assets))assert.ok((await readFile(new URL('../'+config.outputDirectory+'/'+path,import.meta.url))).byteLength);
+ assert.equal(config.outputDirectory,'dist');assert.equal(config.buildCommand,'npm run build');
+ for(const path of [...siteFiles,'_release.json'])assert.ok((await readFile(new URL('../'+config.outputDirectory+'/'+path,import.meta.url))).byteLength);
  assert.deepEqual(config.rewrites,['access','state','enter','logout','invite','invites','revoke'].map(name=>({source:'/api/'+name,destination:'/api/gateway?__r='+name})));
  const boot=await admin.query("select current_database() AS db, to_regnamespace('parts_orders') AS app");
  assert.deepEqual(boot.rows,[{db:'parts_ci',app:null}]);
@@ -42,6 +41,10 @@ const run=async()=>{
  assert.equal((await req('enter',{mode:'owner',code:randomBytes(32).toString('base64url')})).status,401);
  const res=await req('enter',{mode:'owner',code:own});
  assert.equal(res.status,200);assert.match(res.headers.get('set-cookie'),/^__Host-parts_session=.+; Path=\/; HttpOnly; Secure; SameSite=Strict/);
+ assert.equal(res.headers.get('cache-control'),'no-store');
+ const deniedState=await req('state');
+ assert.equal(deniedState.status,401);
+ assert.equal(deniedState.headers.get('cache-control'),'no-store');
  const owner=res.headers.get('set-cookie').split(';')[0];
  const i=await req('invite',{label:'測試值班'},owner),invite=new URL((await i.json()).url).hash.slice(8);
  assert.equal(i.status,201);assert.equal(invite.length,43);
@@ -209,9 +212,7 @@ const run=async()=>{
     const r=await api(new Request(origin+'/api/gateway?__r='+encodeURIComponent(path.slice(5)),{method:q.method,headers,body:q.method==='POST'?q:undefined,duplex:'half'}));
     s.writeHead(r.status,Object.fromEntries(r.headers));s.end(Buffer.from(await r.arrayBuffer()));return;
    }
-   if(!assets[path]){s.writeHead(404);s.end();return;}
-   const kind=path.endsWith('.mjs')?'text/javascript':path.endsWith('css')?'text/css':'text/html';
-   s.writeHead(200,{'content-type':kind+'; charset=utf-8'});s.end(await readFile(new URL('../public/'+assets[path],import.meta.url)));
+   if(!await sendWebAsset(q,s,path)){s.writeHead(404);s.end();}
   }catch{if(!s.headersSent)s.writeHead(500);s.end();}
  });
  let base;
@@ -239,7 +240,7 @@ const run=async()=>{
  await bp.getByLabel('工作表').selectOption('1');
  await bp.getByRole('button',{name:'預覽帶入內容'}).click();
  await bp.getByText('找不到料號相符的訂單。').first().waitFor();
- for(const x of ['material-import.mjs','material-ui.mjs','xlsx-reader.mjs','vendor/fflate.mjs'])assert.ok(loaded.has('/'+x),'Missing served static asset '+x);
+ for(const x of ['material-import.mjs','material-ui.mjs','xlsx-reader.mjs','vendor/fflate.mjs'])assert.ok([...loaded].some(path=>path.startsWith('/_build/')&&path.endsWith('/'+x)),'Missing served versioned static asset '+x);
  await bp.getByRole('button',{name:'關閉'}).click();
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  p.once('dialog',d=>d.accept());

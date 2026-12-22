@@ -104,7 +104,9 @@ try{
  await save(desktop).click();
  await form(desktop).getByRole('alert').getByText('請先確認清空，本筆料件不會刪掉。',{exact:true}).waitFor();
  await form(desktop).getByRole('checkbox',{name:'確認清空本筆機台、關聯與預設值',exact:true}).check();
- await save(desktop).click();await success(desktop);
+ await save(desktop).click();
+ await form(desktop).waitFor({state:'detached'});
+ assert.equal(await edit(desktop).textContent(),'—');
  const last=await state(), cleared=last.parts.find(p=>p.id==='sample-a');
  assert.deepEqual(cleared.classIds,[]);assert.equal(cleared.machine,'');
  assert.deepEqual(last.catalogClasses,edited.catalogClasses);

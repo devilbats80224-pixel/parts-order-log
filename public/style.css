@@ -93,3 +93,5 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .machine-cell-form [role=alert]{color:#912b2b}
 
 .model-cell-form{flex-wrap:wrap;white-space:normal}.model-cell-context{flex-basis:100%}.model-cell-context button{display:block;margin-top:4px}
+
+.release-notice p{margin:0 0 6px}.release-notice a{display:inline-block;padding:8px;font-weight:700}.release-notice button{margin-right:5px}
