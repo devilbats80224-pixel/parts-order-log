@@ -322,14 +322,67 @@ export function splitMachineNames(value){
  });
  return [...new Map(names.map(v=>[labelKey(v),v])).values()];
 }
+// This new-model form allows spaces as separators. Quote a machine name
+// containing spaces; leaving quotes open must never create bogus children.
+export function splitNewModelMachineNames(value){
+ if(typeof value!=='string'||value.length>2000)throw Error('手動輸入機台最多 2000 字。');
+ const names=[],sep=/[\s,，、;；]/u;
+ let item='',quoted=false;
+ for(const character of value){
+  if(character==='"'){quoted=!quoted;continue;}
+  if(!quoted&&sep.test(character)){
+   if(item.trim())names.push(item.trim());
+   item='';
+  }else item+=character;
+ }
+ if(quoted)throw Error('有空格的機台名稱，請用一對雙引號包住。');
+ if(item.trim())names.push(item.trim());
+ return names;
+}
+export function newModelMachineCandidates(s){
+ const nodes=catalogClasses(s), models=new Map(nodes.filter(n=>n.kind==='model').map(n=>[n.id,n]));
+ const stored=nodes.filter(n=>n.kind==='machine'&&models.has(n.parentId)).map(n=>({
+  key:'class:'+n.id,label:n.label,where:models.get(n.parentId).label+' › 分類',partIds:[],
+ }));
+ const observed=new Map(),scopedNames=new Set(stored.map(x=>labelKey(x.label)));
+ const storedScopes=new Set(nodes.filter(n=>n.kind==='machine'&&models.has(n.parentId))
+  .map(n=>JSON.stringify([labelKey(models.get(n.parentId).label),labelKey(n.label)])));
+ for(const row of [...activeParts(s),...activeOrders(s)]){
+  const model=typeof row.machineModel==='string'?row.machineModel.trim():'';
+  for(const label of splitMachineNames(row.machine)){
+   if(label.length>80||/[\x00-\x1f]/.test(label))continue;
+   const nameKey=labelKey(label);
+   if(labelKey(model))scopedNames.add(nameKey);
+   const scope=JSON.stringify([labelKey(model),nameKey]);
+   const key='record:'+scope;
+   if(!storedScopes.has(scope)&&!observed.has(key)){
+    observed.set(key,{key,label,where:model?model+' › 既有紀錄':'既有紀錄（未指定機型）',partIds:[]});
+   }
+  }
+ }
+ for(const part of activeParts(s)){
+  const names=splitMachineNames(part.machine);
+  const key=labelKey(names[0]??'');
+  // An explicitly cleared category stays cleared. Only an exact, unique
+  // recorded tool with no evidence of another model can group these rows.
+  if(names.length===1&&!labelKey(part.machineModel)&&!Array.isArray(part.classIds)&&
+      !scopedNames.has(key)){
+   observed.get('record:'+JSON.stringify(['',key]))?.partIds.push(part.id);
+  }
+ }
+ return [...stored,...observed.values()];
+}
 export const purchaseDefaultMachine=part=>splitMachineNames(part?.machine)[0]??'';
 export function catalogPathsForPart(s,part){
  if(Array.isArray(part.classIds))return part.classIds.map(id=>catalogPath(s,id)).filter(path=>path.length);
- const nodes=catalogClasses(s), modelName=labelKey(part.machineModel);
+ // A newly created explicit branch must not make existing unscoped
+ // legacy rows ambiguous, or place preexisting rows into the new branch.
+ const nodes=catalogClasses(s).filter(n=>n.explicitOnly!==true), modelName=labelKey(part.machineModel);
+ const visibleRoots=new Set(nodes.filter(n=>n.kind==='model').map(n=>n.id));
  const roots=modelName?nodes.filter(x=>x.kind==='model'&&labelKey(x.label)===modelName):[];
  if(modelName&&roots.length!==1)return [];
  const paths=splitMachineNames(part.machine).flatMap(name=>{
-  const tools=nodes.filter(x=>x.kind==='machine'&&labelKey(x.label)===labelKey(name)&&(!modelName||x.parentId===roots[0].id));
+  const tools=nodes.filter(x=>x.kind==='machine'&&visibleRoots.has(x.parentId)&&labelKey(x.label)===labelKey(name)&&(!modelName||x.parentId===roots[0].id));
   return tools.length===1?[catalogPath(s,tools[0].id)]:[];
  });
  if(paths.length)return paths;
@@ -385,10 +438,33 @@ function linkIds(list,ids){
 function editCatalogClass(s,a){
  checkRev(s,a);
  const list=[...catalogClasses(s)],i=list.findIndex(n=>n.id===a.id);
+ const hasInitialMachines=Object.hasOwn(a,'knownMachineKeys')||Object.hasOwn(a,'manualMachineNames');
+ if(hasInitialMachines&&(a.op!=='create'||a.kind!=='model'))throw Error('只能在新增機型時一起新增下層機台。');
  if(a.op==='create'){
-  if(list.length>=1000)throw Error('分類已達上限。');
-  const n={id:id(),kind:a.kind,parentId:a.parentId??'',label:categoryLabel(a.label)};
+  const labels=[], toGroup=new Map();
+  if(hasInitialMachines){
+   const keys=Object.hasOwn(a,'knownMachineKeys')?a.knownMachineKeys:[];
+   if(!Array.isArray(keys)||keys.length>25||keys.some(k=>typeof k!=='string'||k.length>300))
+    throw Error('每次最多選擇 25 台既有機台。');
+   const candidates=new Map(newModelMachineCandidates(s).map(x=>[x.key,x]));
+   if(keys.some(k=>!candidates.has(k)))throw Error('有機台已變更，請重新整理後再選。');
+   const selected=keys.map(k=>candidates.get(k)), seen=new Set();
+   for(const choice of selected)for(const partId of choice.partIds)toGroup.set(partId,labelKey(choice.label));
+   for(const value of [...selected.map(x=>x.label),...splitNewModelMachineNames(Object.hasOwn(a,'manualMachineNames')?a.manualMachineNames:'')]){
+    const label=categoryLabel(value), key=labelKey(label);
+    if(!seen.has(key)){seen.add(key);labels.push(label);}
+   }
+   if(labels.length>25)throw Error('勾選與輸入合計每次最多 25 台機台。');
+  }
+  if(list.length+1+labels.length>1000)throw Error('分類已達上限。');
+  const n={id:id(),kind:a.kind,parentId:a.parentId??'',label:categoryLabel(a.label),...(labels.length?{explicitOnly:true}:{})};
   checkClass(list,n);list.push(n);
+  const children=new Map();
+  for(const label of labels){
+   const child={id:id(),kind:'machine',parentId:n.id,label,explicitOnly:true};
+   checkClass(list,child);list.push(child);children.set(labelKey(label),child.id);
+  }
+  if(toGroup.size)s.parts=s.parts.map(p=>toGroup.has(p.id)?{...p,classIds:[children.get(toGroup.get(p.id))]}:p);
  }else{
   if(i<0)throw Error('找不到這筆分類。');
   const n=list[i];
