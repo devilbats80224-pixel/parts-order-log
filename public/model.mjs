@@ -98,10 +98,23 @@ export function orderBatches(s){
  for(const [id,t] of anchored)groups.get(id).openedAt=t;
  return [...groups.values()];
 }
-// User-facing order numbers are computed once from all orders, never from filtered results.
+const chronologicalOrders=s=>orderBatches(s).reverse().sort((a,b)=>(a.openedAt??'').localeCompare(b.openedAt??''));
+function orderNumbersFor(s, all=chronologicalOrders(s)){
+ const numbers=new Map(Object.entries(s.orderNumbers??{}));
+ let high=0;
+ for(const n of numbers.values())if(n>high)high=n;
+ function reserve(id){
+  if(!numbers.has(id))numbers.set(id,++high);
+ }
+ // Upgrade keeps the visible pre-upgrade numbers. Historical numbers for already
+ // hidden legacy orders were not recorded, so reserve unused numbers for those.
+ for(const g of all)reserve(g.id);
+ for(const entry of s.removedOrders??[])reserve(orderGroupId(entry.record));
+ return numbers;
+}
 export function numberedOrderBatches(s){
- const all=orderBatches(s).reverse().sort((a,b)=>(a.openedAt??'').localeCompare(b.openedAt??''));
- return all.map((g,i)=>({...g,number:i+1}));
+ const all=chronologicalOrders(s),numbers=orderNumbersFor(s,all);
+ return all.map(g=>({...g,number:numbers.get(g.id)}));
 }
 export const orderNumberLabel=n=>'第 '+n+' 單';
 export function orderPeriods(groups){
@@ -381,6 +394,10 @@ function editCatalogLinks(s,a){
 }
 
 export function save(s,a){
+ // Capture the current visible labels before a create/remove/restore can alter
+ // the legacy projection. The existing ledger transaction persists them.
+ const preserveNumbers=a.type==='create'||(a.scope==='orders'&&['row-remove','row-restore'].includes(a.type));
+ const priorNumbers=preserveNumbers?Object.fromEntries(orderNumbersFor(s)):null;
  if(a.type==='catalog-class'){
    editCatalogClass(s,a);
  }else if(a.type==='catalog-links'){
@@ -494,6 +511,7 @@ export function save(s,a){
    const d=details(s,a);d.custom={...archivedValues(s,o),...d.custom};
    s.orders[i]={...o,...d,updatedAt:new Date().toISOString(),version:o.version+1};
  }else throw Error('不支援這個操作。');
+ if(priorNumbers)s.orderNumbers=Object.fromEntries(orderNumbersFor({...s,orderNumbers:priorNumbers}));
  s.revision++;
  return s;
 }

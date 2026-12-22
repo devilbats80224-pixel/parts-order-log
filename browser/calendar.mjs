@@ -64,6 +64,12 @@ try{
  assert.equal(await page.locator('[data-batch-id="fixture-date-2"]').count(),1);
  await page.getByRole('button',{name:'未到料・待追蹤',exact:true}).click();
  assert.equal(await page.locator('[data-batch-id]').count(),2);
+ state.orderNumbers={'fixture-date-3':3,'fixture-date-2':2};
+ state.orders=state.orders.filter(o=>o.id!=='fixture-date-1');
+ await page.reload();
+ await page.locator('#search').fill('第 2 單');
+ assert.equal(await page.locator('[data-batch-id="fixture-date-2"] [data-batch-reference]').textContent(),'第 2 單');
+ assert.equal(await page.locator('[data-batch-id]').count(),1);
  console.log('Calendar: narrow date inputs, compact chronological order numbers, Taiwan day and nested collapse verified ('+engineName+')');
 }finally{
  await engine?.close();

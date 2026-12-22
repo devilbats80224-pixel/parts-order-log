@@ -56,3 +56,27 @@ test('quick status separates whole orders and keeps all rows of an incomplete or
  assert.deepEqual(pending.map(g=>[g.id,g.visibleRows.length]),[['mixed',2]]);
  assert.deepEqual(filterOrderBatches(s,{orderArrival:'received'}).map(g=>g.id),['complete']);
 });
+
+test('once handed off, 第 2 單 remains the same through removal, append and restore',async()=>{
+ const {fresh,save,numberedOrderBatches,filterOrderBatches}=await import('../public/model.mjs');
+ const s=fresh();
+ const older={...row('a','old','2026-01-01T01:00:00Z','Old'),version:1};
+ const middle={...row('b','keep','2026-01-01T02:00:00Z','Keep'),batchNote:'交接測試',version:1};
+ const newest={...row('c','new','2026-01-01T03:00:00Z','New'),version:1};
+ s.orders=[newest,middle,older];
+ const keys=()=>Object.fromEntries(numberedOrderBatches(s).map(g=>[g.id,g.number]));
+ assert.deepEqual(keys(),{old:1,keep:2,new:3});
+ save(s,{type:'row-remove',scope:'orders',id:older.id,version:older.version});
+ assert.equal(filterOrderBatches(s,{query:'第 2 單'})[0]?.id,'keep');
+ assert.deepEqual(keys(),{keep:2,new:3});
+ save(s,{type:'create',batchId:middle.batchId,rows:[{partId:'sample-a',qty:1}]});
+ const candidate=filterOrderBatches(s,{query:'第 2 單',from:'2026-01-01',orderArrival:'open'})[0];
+ assert.equal(candidate.id,'keep');assert.equal(candidate.note,'交接測試');assert.equal(candidate.openedAt,'2026-01-01T02:00:00.000Z');
+ save(s,{type:'create',rows:[{partId:'sample-a',qty:1}]});
+ const extra=s.orders[0];assert.equal(keys()[extra.batchId],4);
+ save(s,{type:'row-remove',scope:'orders',id:extra.id,version:extra.version});
+ save(s,{type:'create',rows:[{partId:'sample-a',qty:1}]});
+ assert.equal(keys()[s.orders[0].batchId],5);
+ save(s,{type:'row-restore',scope:'orders',id:older.id,version:s.removedOrders.find(x=>x.record.id===older.id).record.version});
+ assert.equal(keys().old,1);assert.equal(keys().keep,2);
+});
