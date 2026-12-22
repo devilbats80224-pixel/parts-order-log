@@ -325,8 +325,8 @@ export function splitMachineNames(value){
 }
 // This new-model form allows spaces as separators. Quote a machine name
 // containing spaces; leaving quotes open must never create bogus children.
-export function splitNewModelMachineNames(value){
- if(typeof value!=='string'||value.length>2000)throw Error('手動輸入機台最多 2000 字。');
+export function splitNewModelMachineNames(value,maxLength=2000){
+ if(typeof value!=='string'||value.length>maxLength)throw Error('手動輸入機台最多 '+maxLength+' 字。');
  const names=[],sep=/[\s,，、;；]/u;
  let item='',quoted=false;
  for(let i=0;i<value.length;i++){
@@ -421,11 +421,11 @@ const machineInlineLabel=value=>{
 };
 export function catalogMachineEditPlan(s,part,raw){
  const names=new Map();
- for(const value of splitNewModelMachineNames(raw)){
+ for(const value of splitNewModelMachineNames(raw,17000)){
   const label=machineInlineLabel(value),key=labelKey(label);
   if(!names.has(key))names.set(key,label);
  }
- if(names.size>25)throw Error('每筆料件最多記錄 25 台機台。');
+ if(names.size>100)throw Error('每筆料件最多記錄 100 台機台。');
  const nodes=catalogClasses(s),models=nodes.filter(n=>n.kind==='model'),rootById=new Map(models.map(x=>[x.id,x]));
  const priorPaths=catalogPathsForPart(s,part);
  const explicitModel=part.machineModel?models.find(x=>labelKey(x.label)===labelKey(part.machineModel)):null;

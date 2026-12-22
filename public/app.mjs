@@ -202,7 +202,7 @@ function startMachineCell(td,button,row,col,baseRevision){
  let defaultTouched=false, defaultKey=keyOf(previousDefault), plan=null;
  button.hidden=true;
  const form=document.createElement('form');form.className='cell-form machine-cell-form';
- form.innerHTML='<label>'+esc(col.label)+'清單<textarea name="machineList" rows="2" maxlength="2000">'+esc(initial)+'</textarea></label>'+
+ form.innerHTML='<label>'+esc(col.label)+'清單<textarea name="machineList" rows="2" maxlength="17000">'+esc(initial)+'</textarea></label>'+
   '<p class="hint">可用空格、頓號、逗號或換行分隔；含空格的名稱可用雙引號包住。只改這筆料件。</p>'+
   '<div data-machine-paths></div><label>下單預設機台<select name="machineDefault" aria-label="下單預設機台"></select></label>'+
   '<label class="check" data-clear-machines hidden><input type="checkbox" name="clearMachines">確認清空本筆機台、關聯與預設值</label>'+

@@ -251,3 +251,23 @@ test('inline machine editor requires genuine cross-model decisions and keeps exa
  assert.equal(m.purchaseDefaultMachine(s.parts[0]),'Manual A1 B2');
  assert.equal(m.catalogMachineInput(s,s.parts[0]),'SAME1、"Manual A1 B2"');
 });
+
+test('inline machine editing honors the legacy 100-link allowance rather than the new-model 25-tool limit',()=>{
+ const s=m.fresh(), parent=node(s,'model','Legacy model');
+ const tools=Array.from({length:26},(_,i)=>node(s,'machine','LONG-'+(i+1),parent.id));
+ save(s,{type:'catalog-links',id:'sample-a',mode:'add',classIds:tools.map(t=>t.id)});
+ const p=s.parts[0];
+ save(s,{type:'catalog-machines',id:p.id,names:m.catalogMachineInput(s,p),defaultMachine:tools[0].label});
+ assert.deepEqual(s.parts[0].classIds,tools.map(t=>t.id));
+ assert.equal(m.catalogMachineLabels(s,s.parts[0]).length,26);
+ const afterLegacy=structuredClone(s);
+ const over=Array.from({length:101},(_,i)=>'OVER-'+i).join('、');
+ assert.throws(()=>save(s,{type:'catalog-machines',id:p.id,names:over,defaultMachine:''}),/100 台/);
+ assert.deepEqual(s,afterLegacy);
+ save(s,{type:'catalog-machines',id:p.id,names:[...tools.slice(1).map(t=>t.label),'NEW-27'].join('、'),
+  defaultMachine:tools[1].label});
+ assert.deepEqual(s.parts[0].classIds,tools.slice(1).map(t=>t.id));
+ assert.equal(m.catalogMachineLabels(s,s.parts[0]).length,26);
+ assert.equal(m.catalogMachineLabels(s,s.parts[0]).at(-1),'NEW-27');
+ assert.deepEqual(s.catalogClasses,afterLegacy.catalogClasses);
+});
