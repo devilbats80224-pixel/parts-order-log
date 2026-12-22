@@ -192,7 +192,7 @@ function archivedValues(s,o,scope='orders'){
  return Object.fromEntries(ids.filter(k=>Object.hasOwn(o?.custom??{},k)).map(k=>[k,o.custom[k]]));
 }
 function stockValid(s,p){
- if(!p.name||!p.machine||(!p.vendor&&!p.internal))throw Error('請填品名、機台及至少一種料號。');
+ if(!p.name||(!p.machine&&!Array.isArray(p.inlineMachines))||(!p.vendor&&!p.internal))throw Error('請填品名、機台及至少一種料號。');
  if(p.vendor&&s.parts.some(x=>x.id!==p.id&&x.vendor&&norm(x.vendor)===norm(p.vendor)))
    throw Error('廠商料號重複，請編輯既有料件。');
  if(!p.vendor&&s.parts.some(x=>x.id!==p.id&&!x.vendor&&norm(x.internal)===norm(p.internal)))
@@ -225,6 +225,7 @@ function editCatalogRow(s,a){
  if(!old)throw Error('找不到這筆料件。');
  checkKeys(a.patch,['machineModel','machine','name','vendor','internal','price','custom']);
  const next={...old};
+ if(Object.hasOwn(a.patch,'machine')&&Array.isArray(old.inlineMachines))throw Error('請在機台欄編輯完整機台清單。');
  for(const [k,v] of Object.entries(a.patch)){
   if(k==='price')next.cents=priceFor(v);
   else if(k==='custom')next.custom=customPatch(s,old.custom,v,'parts');
@@ -324,12 +325,16 @@ export function splitMachineNames(value){
 }
 // This new-model form allows spaces as separators. Quote a machine name
 // containing spaces; leaving quotes open must never create bogus children.
-export function splitNewModelMachineNames(value){
- if(typeof value!=='string'||value.length>2000)throw Error('手動輸入機台最多 2000 字。');
+export function splitNewModelMachineNames(value,maxLength=2000){
+ if(typeof value!=='string'||value.length>maxLength)throw Error('手動輸入機台最多 '+maxLength+' 字。');
  const names=[],sep=/[\s,，、;；]/u;
  let item='',quoted=false;
- for(const character of value){
-  if(character==='"'){quoted=!quoted;continue;}
+ for(let i=0;i<value.length;i++){
+  const character=value[i];
+  if(character==='"'){
+   if(quoted&&value[i+1]==='"'){item+='"';i++;continue;}
+   quoted=!quoted;continue;
+  }
   if(!quoted&&sep.test(character)){
    if(item.trim())names.push(item.trim());
    item='';
@@ -349,7 +354,7 @@ export function newModelMachineCandidates(s){
   .map(n=>JSON.stringify([labelKey(models.get(n.parentId).label),labelKey(n.label)])));
  for(const row of [...activeParts(s),...activeOrders(s)]){
   const model=typeof row.machineModel==='string'?row.machineModel.trim():'';
-  for(const label of splitMachineNames(row.machine)){
+  for(const label of (Array.isArray(row.inlineMachines)?row.inlineMachines:splitMachineNames(row.machine))){
    if(label.length>80||/[\x00-\x1f]/.test(label))continue;
    const nameKey=labelKey(label);
    if(labelKey(model))scopedNames.add(nameKey);
@@ -372,7 +377,7 @@ export function newModelMachineCandidates(s){
  }
  return [...stored,...observed.values()];
 }
-export const purchaseDefaultMachine=part=>splitMachineNames(part?.machine)[0]??'';
+export const purchaseDefaultMachine=part=>Array.isArray(part?.inlineMachines)?(part.machine??''):(splitMachineNames(part?.machine)[0]??'');
 export function catalogPathsForPart(s,part){
  if(Array.isArray(part.classIds))return part.classIds.map(id=>catalogPath(s,id)).filter(path=>path.length);
  // A newly created explicit branch must not make existing unscoped
@@ -381,7 +386,7 @@ export function catalogPathsForPart(s,part){
  const visibleRoots=new Set(nodes.filter(n=>n.kind==='model').map(n=>n.id));
  const roots=modelName?nodes.filter(x=>x.kind==='model'&&labelKey(x.label)===modelName):[];
  if(modelName&&roots.length!==1)return [];
- const paths=splitMachineNames(part.machine).flatMap(name=>{
+ const paths=(Array.isArray(part.inlineMachines)?part.inlineMachines:splitMachineNames(part.machine)).flatMap(name=>{
   const tools=nodes.filter(x=>x.kind==='machine'&&visibleRoots.has(x.parentId)&&labelKey(x.label)===labelKey(name)&&(!modelName||x.parentId===roots[0].id));
   return tools.length===1?[catalogPath(s,tools[0].id)]:[];
  });
@@ -395,13 +400,92 @@ export function catalogMachineCandidates(s,modelId){
   const paths=catalogPathsForPart(s,part);
   if(part.machineModel&&labelKey(part.machineModel)!==labelKey(model.label))continue;
   if(paths.length&&!paths.some(p=>p[0].id===modelId))continue;
-  for(const label of splitMachineNames(part.machine))if(!known.has(labelKey(label)))known.set(labelKey(label),{label,id:''});
+  for(const label of (Array.isArray(part.inlineMachines)?part.inlineMachines:splitMachineNames(part.machine)))if(!known.has(labelKey(label)))known.set(labelKey(label),{label,id:''});
  }
  return [...known.values()];
 }
 export function catalogMachineLabels(s,part){
  const linked=catalogPathsForPart(s,part).map(path=>path.find(n=>n.kind==='machine')?.label).filter(Boolean);
- return [...new Set(linked.length?linked:splitMachineNames(part.machine))];
+ const labels=Array.isArray(part.inlineMachines)?[...linked,...part.inlineMachines]:(linked.length?linked:splitMachineNames(part.machine));
+ const unique=new Map();
+ for(const label of labels)if(!unique.has(labelKey(label)))unique.set(labelKey(label),label);
+ return [...unique.values()];
+}
+export function catalogMachineInput(s,part){
+ return catalogMachineLabels(s,part).map(name=>/[\s,，、;；"]/u.test(name)?'"'+name.replaceAll('"','""')+'"':name).join('、');
+}
+const machineInlineLabel=value=>{
+ const label=categoryLabel(value);
+ if(/[\u2028\u2029]/u.test(label))throw Error('機台名稱不能包含換行。');
+ return label;
+};
+export function catalogMachineEditPlan(s,part,raw){
+ const names=new Map();
+ for(const value of splitNewModelMachineNames(raw,17000)){
+  const label=machineInlineLabel(value),key=labelKey(label);
+  if(!names.has(key))names.set(key,label);
+ }
+ if(names.size>100)throw Error('每筆料件最多記錄 100 台機台。');
+ const nodes=catalogClasses(s),models=nodes.filter(n=>n.kind==='model'),rootById=new Map(models.map(x=>[x.id,x]));
+ const priorPaths=catalogPathsForPart(s,part);
+ const explicitModel=part.machineModel?models.find(x=>labelKey(x.label)===labelKey(part.machineModel)):null;
+ const priorModels=[...new Set(priorPaths.map(path=>path[0]?.id).filter(Boolean))];
+ const scoped=explicitModel?.id??(!part.machineModel&&priorModels.length===1?priorModels[0]:'');
+ const previousManual=new Set((part.inlineMachines??[]).map(labelKey));
+ const knownByName=new Map();
+ for(const machine of nodes.filter(n=>n.kind==='machine'&&rootById.has(n.parentId))){
+  const key=labelKey(machine.label);
+  if(!knownByName.has(key))knownByName.set(key,[]);
+  knownByName.get(key).push({id:machine.id,modelId:machine.parentId,
+   path:rootById.get(machine.parentId).label+' › '+machine.label,
+   priorIds:priorPaths.filter(p=>p.some(n=>n.id===machine.id)).map(p=>p.at(-1).id)});
+ }
+ const groups=[...names].map(([key,label])=>{
+  const available=knownByName.get(key)??[];
+  const retained=available.filter(x=>x.priorIds.length).map(x=>x.id);
+  const matching=available.filter(x=>x.modelId===scoped).map(x=>x.id);
+  const planned=retained.length?retained:previousManual.has(key)?[]:!available.length?[]:matching.length===1?matching:null;
+  return {key,label,available,planned};
+ });
+ return {groups,models,scoped};
+}
+function editCatalogMachines(s,a){
+ checkRev(s,a);
+ checkKeys(a,['type','id','baseRevision','names','defaultMachine','choices','newMachineModels']);
+ const part=s.parts.find(p=>p.id===a.id);
+ if(!part)throw Error('找不到這筆料件。');
+ const {groups,models}=catalogMachineEditPlan(s,part,a.names);
+ const choices=Object.hasOwn(a,'choices')?a.choices:{}, creates=Object.hasOwn(a,'newMachineModels')?a.newMachineModels:{};
+ if(!object(choices)||!object(creates)||[...Object.keys(choices),...Object.keys(creates)].some(key=>!groups.some(g=>g.key===key)))
+  throw Error('機台選擇已變更，請重新開啟編輯。');
+ const list=[...catalogClasses(s)],links=[],unlinked=[];
+ const defaultKey=labelKey(textFor(a.defaultMachine,80));
+ if(defaultKey&&!groups.some(g=>g.key===defaultKey))throw Error('下單預設機台必須在這份機台清單內。');
+ for(const group of groups){
+  const {key,label,available,planned}=group;
+  const selected=Object.hasOwn(choices,key)?choices[key]:planned;
+  if(selected===null)throw Error('請選擇「'+label+'」的機型，或保留為未分類。');
+  if(!Array.isArray(selected)||new Set(selected).size!==selected.length||selected.some(id=>!available.some(x=>x.id===id)))
+   throw Error('請選擇這台機台實際對應的分類。');
+  if(Object.hasOwn(creates,key)){
+   const parentId=creates[key];
+   if(selected.length||available.length||!models.some(m=>m.id===parentId))throw Error('請選擇可建立新機台的機型。');
+   if(list.length>=1000)throw Error('分類已達上限。');
+   const child={id:id(),kind:'machine',parentId,label,explicitOnly:true};
+   checkClass(list,child);list.push(child);links.push(child.id);
+  }else if(selected.length){
+   for(const id of selected){
+    const hit=available.find(x=>x.id===id);
+    links.push(...(hit.priorIds.length?hit.priorIds:[id]));
+   }
+  }else unlinked.push(label);
+ }
+ const priorDefault=purchaseDefaultMachine(part);
+ const next={...part,classIds:linkIds(list,links),inlineMachines:unlinked,
+  machine:defaultKey&&defaultKey===labelKey(priorDefault)?priorDefault:(groups.find(g=>g.key===defaultKey)?.label??'')};
+ stockValid(s,next);
+ s.catalogClasses=list;
+ s.parts=s.parts.map(row=>row.id===next.id?next:row);
 }
 export function catalogModelLabels(s,part){
  return [...new Set(catalogPathsForPart(s,part).map(path=>path[0]?.label).filter(Boolean))];
@@ -502,6 +586,7 @@ function editCatalogLinks(s,a){
  if(a.mode==='automatic'){
   if(Object.hasOwn(a,'machineNames')||(a.classIds??[]).length)throw Error('自動分類不能同時指定其他機台。');
   const {classIds,...auto}=part;
+  if(Array.isArray(part.inlineMachines))auto.inlineMachines=catalogMachineLabels(s,part);
   s.parts=s.parts.map(x=>x.id===part.id?auto:x);
   return;
  }
@@ -536,11 +621,17 @@ export function save(s,a){
    editCatalogClass(s,a);
  }else if(a.type==='catalog-links'){
    editCatalogLinks(s,a);
+ }else if(a.type==='catalog-machines'){
+   editCatalogMachines(s,a);
  }else if(a.type==='part'){
    const p={id:a.id||id(),name:str(a.name),machine:str(a.machine),vendor:str(a.vendor),internal:str(a.internal),cents:money(a.price)};
    if(a.id&&!s.parts.some(x=>x.id===a.id))throw Error('找不到這筆料件。');
-   stockValid(s,p);
    const old=s.parts.find(x=>x.id===p.id);
+   if(Array.isArray(old?.inlineMachines)){
+    if(p.machine!==old.machine)throw Error('請在機台欄編輯完整機台清單。');
+    p.inlineMachines=[...old.inlineMachines];
+   }
+   stockValid(s,p);
    if(old?.classIds)p.classIds=[...old.classIds];
    if(old?.compatibilityNote!==undefined)p.compatibilityNote=old.compatibilityNote;
    p.machineModel=a.machineModel===undefined?(old?.machineModel??''):textFor(a.machineModel);
@@ -600,8 +691,9 @@ export function save(s,a){
     if(Object.hasOwn(v,'key')&&!matchesPartKey(p,v.key))throw Error('選定的供應料件與輸入料號不符，請重新選擇。');
     if(Object.hasOwn(v,'offerRevision')&&(v.offerRevision?.cents!==p.cents||v.offerRevision?.machine!==p.machine||v.offerRevision?.vendor!==p.vendor||v.offerRevision?.internal!==p.internal||v.offerRevision?.name!==p.name))
       throw Error('另一個人已更新這筆供應料件，請重新載入並確認價格。');
-    const qty=qtyFor(v.qty);
-    return {id:id(),batchId,batchOpenedAt,batchNote,version:1,createdAt:now,updatedAt:now,partId:p.id,machineModel:v.machineModel===undefined?'':textFor(v.machineModel),machine:str(v.machine)||purchaseDefaultMachine(p),
+    const qty=qtyFor(v.qty), machine=str(v.machine)||purchaseDefaultMachine(p);
+    if(!machine)throw Error('這筆料件未設定預設機台，請填這張訂單的機台。');
+    return {id:id(),batchId,batchOpenedAt,batchNote,version:1,createdAt:now,updatedAt:now,partId:p.id,machineModel:v.machineModel===undefined?'':textFor(v.machineModel),machine,
       name:p.name,vendor:p.vendor,internal:p.internal,qty,unitCents:p.cents,totalCents:totalFor(qty,p.cents),...details(s,v)};
    });
    setOrders(s,[...rows.reverse(),...s.orders]);

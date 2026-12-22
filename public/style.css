@@ -86,3 +86,10 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 
 .catalog-card-shell{min-width:0;display:flex;flex-direction:column;gap:3px}.catalog-card-shell>.catalog-card{width:100%;flex:1}.catalog-card-actions{display:flex;gap:4px}.catalog-card-actions button{flex:1;min-width:0;min-height:36px;padding:3px 5px;font-size:.79rem}
 #machine-preview{display:block;white-space:normal;overflow-wrap:anywhere}
+
+.machine-cell-form{display:grid;align-items:start;min-width:min(280px,calc(100vw - 54px));width:min(320px,calc(100vw - 44px));white-space:normal}
+.machine-cell-form textarea,.machine-cell-form select{width:100%;min-width:0}
+.machine-cell-form textarea{resize:vertical}.machine-cell-form fieldset,.machine-cell-form p{margin:0 0 6px}
+.machine-cell-form [role=alert]{color:#912b2b}
+
+.model-cell-form{flex-wrap:wrap;white-space:normal}.model-cell-context{flex-basis:100%}.model-cell-context button{display:block;margin-top:4px}

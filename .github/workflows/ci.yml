@@ -28,11 +28,26 @@ jobs:
             exit 1
           }
       - run: npx playwright install --with-deps chromium webkit
+      - name: Reproduce old inline machine edit in the published #17 bundle
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/edit-catalog-machine-list-inline'
+        shell: bash
+        run: |
+          set -eo pipefail
+          git fetch --depth=1 origin 2b356e68cdec454a8d1fec6bf5096cfc4d25e70f
+          old="$RUNNER_TEMP/parts-catalog-inline-before"
+          mkdir -p "$old"
+          for f in app.mjs model.mjs; do git show "FETCH_HEAD:public/$f" > "$old/$f"; done
+          PARTS_VERIFY_OLD_CATALOG_ASSETS="$old" node browser/catalog-machines.mjs 2>&1 | tee /tmp/parts-inline-before.log || {
+            printf '### Old inline reproduction failed\nExpected: exact #17 shows two machines but opens only the default.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            head -50 /tmp/parts-inline-before.log >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
       - name: Mobile browser order workflow
         run: |
           set -o pipefail
-          (node browser/calendar.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
-            printf '### Failed: Mobile browser order workflow\nExpected: 320px iPhone-style WebKit dates, calendar collapse and per-order headers work; Chrome preserves existing edits, totals, and import.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          (node browser/calendar.mjs && node browser/catalog-machines.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
+            printf '### Failed: Mobile browser order workflow\nExpected: 320px iPhone-style dates, collapse and per-order headers work; mobile and desktop machine edits keep scoped links/defaults, and Chrome preserves edits, totals and import.\nActual (first failure):\n```\n' >> "$GITHUB_STEP_SUMMARY"
             head -100 /tmp/parts-browser.log >> "$GITHUB_STEP_SUMMARY"
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
