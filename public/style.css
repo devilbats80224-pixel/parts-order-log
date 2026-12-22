@@ -83,3 +83,6 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .order-status button{min-height:36px;padding:3px 7px;font-size:.86rem}
 .order-status button[aria-pressed=true]{background:#ddebdc;border-color:#94ae9b}
 .order-status button span{font-size:.73rem;color:var(--muted)}
+
+.catalog-card-shell{min-width:0;display:flex;flex-direction:column;gap:3px}.catalog-card-shell>.catalog-card{width:100%;flex:1}.catalog-card-actions{display:flex;gap:4px}.catalog-card-actions button{flex:1;min-width:0;min-height:36px;padding:3px 5px;font-size:.79rem}
+#machine-preview{display:block;white-space:normal;overflow-wrap:anywhere}

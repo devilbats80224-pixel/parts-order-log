@@ -399,6 +399,9 @@ try{
  const partTotal=(await json()).parts.length;
  await page.reload();
  await page.getByRole('button',{name:'料號庫',exact:true}).click();
+ await page.getByRole('button',{name:'編輯 Fixture Endura',exact:true}).click();
+ assert.equal(await page.locator('#class-editor [name=className]').inputValue(),'Fixture Endura');
+ await page.locator('#close-dialog').click();
  await page.getByRole('button',{name:'Fixture Endura',exact:true}).click();
  await page.getByRole('button',{name:'Fixture Tool A',exact:true}).click();
  await page.getByRole('button',{name:'Fixture Preclean',exact:true}).click();
@@ -410,12 +413,14 @@ try{
  const catRow=page.locator('#parts [data-part-id="sample-a"]');
  await catRow.waitFor();
  await catRow.getByRole('button',{name:'適用機台／模組'}).click();
- await page.getByLabel('直接輸入多台機台').fill('Fixture Tool B、Fixture Tool C');
+ await page.getByLabel('直接輸入多台機台').fill('Fixture Tool B + Fixture Tool C');
+ await page.locator('#machine-preview').getByText('辨識到 2 台：Fixture Tool B、Fixture Tool C',{exact:true}).waitFor();
  await page.getByRole('button',{name:'儲存關聯'}).click();
  await page.getByText('已儲存適用機台及模組。').waitFor();
  const linked=await json(), linkedPart=linked.parts.find(x=>x.id==='sample-a');
  assert.equal(linked.parts.length,partTotal);
  assert.equal(linkedPart.classIds.length,3);
+ assert.match(await catRow.locator('[data-column-value="machine"]').textContent(),/Fixture Tool B、Fixture Tool C/);
  await page.locator('.catalog-crumb[data-class-pick="'+model.id+'"]').click();
  await page.getByRole('button',{name:'Fixture Tool B',exact:true}).click();
  assert.equal(await catRow.locator('[data-column-value="machineModel"]').textContent(),'Fixture Endura');
@@ -434,10 +439,10 @@ try{
  await page.getByRole('button',{name:'儲存關聯'}).click();
  await page.getByText('已儲存適用機台及模組。').waitFor();
  assert.equal(await catRow.count(),0);
- await page.getByRole('button',{name:'編輯目前分類'}).click();
+ await page.locator('.catalog-crumb[data-class-pick="'+model.id+'"]').click();
  let promptText='';
  page.once('dialog',d=>{promptText=d.message();return d.accept();});
- await page.getByRole('button',{name:'移除這個分類'}).click();
+ await page.getByRole('button',{name:'移除 Fixture Tool B 分類',exact:true}).click();
  await page.getByText('已移除分類；料件和訂單都保留。').waitFor();
  assert.match(promptText,/不會刪除料件或訂單/);
  assert.equal((await json()).parts.length,partTotal);

@@ -1,4 +1,4 @@
-import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
+import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogInClass,catalogModelLabels,catalogMachineLabels,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 let state,draft=null,busy=false;
 const batchFold=new Map(), periodFold=new Map(), orderScroll=new Map();
@@ -33,6 +33,7 @@ function readCell(row,scope,id){
 function textCell(row,scope,id){
  const v=readCell(row,scope,id);
  if(scope==='parts'&&id==='machineModel')return catalogModelLabels(state,row).join('／')||v||'—';
+ if(scope==='parts'&&id==='machine')return catalogMachineLabels(state,row).join('、')||'—';
  if(id==='unitCents')return 'NT$ '+fmt(v*100);
  if(id==='totalCents')return 'NT$ '+fmt(v);
  return v??(id==='eta'?'未確認':'—');
@@ -264,8 +265,9 @@ function renderCatalogTree(){
   for(const id of ids)counts.set(id,(counts.get(id)??0)+1);
  }
  const crumb=(id,text,current)=>'<button type="button" class="catalog-crumb" data-class-pick="'+esc(id)+'" '+(current?'aria-current="page"':'')+'>'+esc(text)+'</button>';
- const cards=children.map(n=>'<button type="button" class="catalog-card" aria-label="'+esc(n.label)+'" data-class-pick="'+esc(n.id)+'" data-class-card="'+esc(n.kind)+'">'+
-  '<small>'+esc(classKinds[n.kind])+'</small><strong>'+esc(n.label)+'</strong><span>'+String(counts.get(n.id)??0)+' 筆料件　›</span></button>').join('');
+ const cards=children.map(n=>'<article class="catalog-card-shell"><button type="button" class="catalog-card" aria-label="'+esc(n.label)+'" data-class-pick="'+esc(n.id)+'" data-class-card="'+esc(n.kind)+'">'+
+  '<small>'+esc(classKinds[n.kind])+'</small><strong>'+esc(n.label)+'</strong><span>'+String(counts.get(n.id)??0)+' 筆料件　›</span></button>'+
+  (owner()?'<div class="catalog-card-actions"><button type="button" aria-label="編輯 '+esc(n.label)+'" data-class-edit="'+esc(n.id)+'">編輯</button><button type="button" aria-label="移除 '+esc(n.label)+' 分類" data-class-remove="'+esc(n.id)+'">移除</button></div>':'')+'</article>').join('');
  host.innerHTML='<nav class="catalog-crumbs" aria-label="目前的分類">'+crumb('','全部料號庫',!catalogSelection)+
   path.map(n=>'<span aria-hidden="true">›</span>'+crumb(n.id,n.label,leaf.id===n.id)).join('')+
   (catalogSelection==='unclassified'?'<span aria-hidden="true">›</span>'+crumb('unclassified','未分類',true):'')+'</nav>'+
@@ -277,6 +279,8 @@ function renderCatalogTree(){
   const id=b.dataset.classPick;catalogSelection=id;render();
   [...host.querySelectorAll('.catalog-crumb')].find(x=>x.dataset.classPick===id)?.focus({preventScroll:true});
  });
+ host.querySelectorAll('[data-class-edit]').forEach(b=>b.onclick=()=>categoryEditor(nodes.find(n=>n.id===b.dataset.classEdit)));
+ host.querySelectorAll('[data-class-remove]').forEach(b=>b.onclick=()=>removeCategory(nodes.find(n=>n.id===b.dataset.classRemove)));
  $('cat-uncategorized').onclick=()=>{catalogSelection=catalogSelection==='unclassified'?'':'unclassified';render();};
  if($('cat-create'))$('cat-create').onclick=()=>categoryEditor();
  if($('cat-manage'))$('cat-manage').onclick=()=>categoryEditor(leaf);
@@ -314,14 +318,16 @@ function categoryEditor(node){
   mutate({type:'catalog-class',op:changedParent?'move':'rename',id:node.id,parentId,label,baseRevision:state.revision},()=>{close();msg('已更新分類及既有料件關聯。');});
  };
  for(const b of editor.querySelectorAll('[data-class-order]'))b.onclick=()=>mutate({type:'catalog-class',op:'reorder',id:node.id,direction:Number(b.dataset.classOrder),baseRevision:state.revision},()=>{close();msg('已調整分類順序。');});
- if(node)$('class-remove').onclick=()=>{
-  const ids=catalogBranchIds(state,node.id);
-  const affected=activeParts(state).filter(p=>catalogPathsForPart(state,p).some(path=>path.some(n=>ids.has(n.id)))).length;
-  const detail=ids.size>1?'（含 '+(ids.size-1)+' 個下層分類）':'';
-  if(!window.confirm('移除「'+pathText(node.id)+'」'+detail+'？會解除 '+affected+' 筆料件在這一支的歸類，但不會刪除料件或訂單。其他關聯保留。'))return;
-  mutate({type:'catalog-class',op:'remove-tree',id:node.id,baseRevision:state.revision},()=>{close();msg('已移除分類；料件和訂單都保留。');});
- };
+ if(node)$('class-remove').onclick=()=>removeCategory(node);
 }
+function removeCategory(node){
+ const ids=catalogBranchIds(state,node.id);
+ const affected=activeParts(state).filter(p=>catalogPathsForPart(state,p).some(path=>path.some(n=>ids.has(n.id)))).length;
+ const detail=ids.size>1?'（含 '+(ids.size-1)+' 個下層分類）':'';
+ if(!window.confirm('移除「'+pathText(node.id)+'」'+detail+'？會解除 '+affected+' 筆料件在這一支的歸類，但不會刪除料件或訂單。其他關聯保留。'))return;
+ mutate({type:'catalog-class',op:'remove-tree',id:node.id,baseRevision:state.revision},()=>{close();msg('已移除分類；料件和訂單都保留。');});
+}
+
 function linkExisting(classId){
  open('連結既有料件','<p class="hint">'+esc(pathText(classId))+'。搜尋整個料號庫，選中後只加關聯，不建立副本。</p>'+
   input('料號或品名','reuse-search','','type="search" maxlength="120"')+
@@ -351,11 +357,13 @@ function editPartLinks(id){
  open('適用機台／模組','<p>'+esc(p.name)+'｜'+esc(p.vendor||p.internal)+'</p><form id="part-links-form">'+
   '<div class="catalog-links">'+(checked||'<p class="hint">先建立機型，再加機台或部位。</p>')+'</div>'+
   (owner()&&nodes.some(n=>n.kind==='model')?'<label>要直接輸入機台的機型<select name="modelId">'+catalogOption('','請選機型',!model)+nodes.filter(n=>n.kind==='model').map(n=>catalogOption(n.id,n.label,n.id===model)).join('')+'</select></label>'+
-  '<label>直接輸入多台機台<textarea name="machineNames" maxlength="2000" placeholder="如 Tool A、Tool B 或每行一台"></textarea></label>':'')+
+  '<label>直接輸入多台機台<textarea name="machineNames" maxlength="2000" placeholder="如 A1、A2，或用空格、逗號、換行分開"></textarea><small id="machine-preview" class="hint" aria-live="polite"></small></label>':'')+
   '<p class="hint">設錯了就取消勾選，再按「儲存關聯」。也可清除全部，料件與預設下單機台都會保留。</p>'+
   '<div class="form-actions"><button type="button" id="links-clear">取消全部勾選</button><button type="button" id="links-auto">依機台自動歸類</button>'+
   '<button type="submit" class="primary">儲存關聯</button></div></form>');
- $('links-clear').onclick=()=>{$('part-links-form').querySelectorAll('[name="classId"]').forEach(x=>x.checked=false);const draft=$('part-links-form').elements.machineNames;if(draft)draft.value='';};
+ const machineEntry=$('part-links-form').elements.machineNames;
+ if(machineEntry){const preview=()=>{const names=splitMachineNames(machineEntry.value);$('machine-preview').textContent=names.length?'辨識到 '+names.length+' 台：'+names.join('、'):'';};machineEntry.oninput=preview;preview();}
+ $('links-clear').onclick=()=>{$('part-links-form').querySelectorAll('[name="classId"]').forEach(x=>x.checked=false);const draft=$('part-links-form').elements.machineNames;if(draft){draft.value='';draft.oninput?.();}};
  $('links-auto').onclick=()=>mutate({type:'catalog-links',id,mode:'automatic',baseRevision:state.revision},()=>{close();msg('已恢復依機台自動歸類。');});
  $('part-links-form').onsubmit=e=>{
   e.preventDefault();const data=new FormData(e.target);
@@ -428,7 +436,7 @@ function addPartRow(){
  host.querySelector('form').onsubmit=e=>{e.preventDefault();mutate({type:'part',...values(e.target,'parts'),...(chosen?{classId:chosen}:{})},()=>{close();msg('料件已儲存。');});};
  host.querySelector('input')?.focus();
 }
-const blank=(p)=>({machineModel:'',key:p?.vendor||p?.internal||'',offerId:p?.id||'',machine:p?.machine||'',qty:'1',custom:{},eta:'',mr:'',po:''});
+const blank=(p)=>({machineModel:'',key:p?.vendor||p?.internal||'',offerId:p?.id||'',machine:purchaseDefaultMachine(p),qty:'1',custom:{},eta:'',mr:'',po:''});
 let draftBatch,draftNote='';
 function begin(p,batchId){
  tab('orders');
@@ -499,7 +507,7 @@ function orderForm(activeIndex){
     r.offerId=e.target.value;
    }
    const p=selectedOffer(r);
-   if(!r.machineOverride){r.machine=p?.machine||'';fs.querySelector('[name="machine"]').value=r.machine;}
+   if(!r.machineOverride){r.machine=purchaseDefaultMachine(p);fs.querySelector('[name="machine"]').value=r.machine;}
   }else if(k.startsWith('custom-'))r.custom[k.slice(7)]=e.target.value;
   else {r[k]=e.target.value;if(k==='machine')r.machineOverride=!!r.machine.trim();}
   linePreview(i);
