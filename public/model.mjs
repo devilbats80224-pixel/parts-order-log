@@ -52,6 +52,7 @@ const details=(s,v)=>({eta:date(v.eta),mr:str(v.mr),po:str(v.po),received:v.rece
 export const activeOrders=s=>s.orders;
 export const activeParts=s=>s.parts;
 export const orderGroupId=o=>o.batchId??o.id;
+export const orderReference=o=>'訂單列 '+o.id.replaceAll('-','').slice(-12).toUpperCase();
 export function hiddenColumns(s,scope='orders'){return s.hiddenColumns?.[scope]??[];}
 export function visibleLayout(s,scope='orders'){
  const hidden=new Set(hiddenColumns(s,scope));

@@ -1,4 +1,4 @@
-import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,visibleLayout,hiddenColumns} from './model.mjs';
+import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 let state,draft=null,busy=false;
 const $=id=>document.getElementById(id);
@@ -46,7 +46,8 @@ function table(rows,scope){
   '<button type="button" class="col-edit" data-col-edit="'+esc(c.id)+'" aria-label="設定 '+esc(c.label)+'">⋯</button>':'')+'</th>').join('');
  const row=row=>'<tr '+(order?'data-order-id':'data-part-id')+'="'+esc(row.id)+'"'+(row.received?' class="received"':'')+'>'+
   rowCells(row,scope,columns)+'<td class="row-actions">'+
-  (!order?'<button type="button" class="primary" data-use="'+esc(row.id)+'">帶入訂單</button> ':'')+
+  (order?'<small class="hint" data-order-reference>'+esc(orderReference(row))+'</small> ':
+   '<button type="button" class="primary" data-use="'+esc(row.id)+'">帶入訂單</button> ')+
   (owner()?'<button type="button" class="grid-remove" data-remove-record="'+esc(row.id)+'" aria-label="移除 '+esc(row.name)+'">移除</button>':'')+'</td></tr>';
  const shown=new Set(rows.map(r=>r.id));
  const body=order?orderBatches(state).map((g,i)=>{
@@ -223,7 +224,7 @@ function render(){
   entry.names.add(label(k));entry.parts.add(p);codes.set(key,entry);
  }
  $('part-list').innerHTML=[...codes.values()].map(x=>'<option value="'+esc(x.code)+'">'+esc([...x.names].join('／')+'：'+(x.parts.size===1?[...x.parts][0].name:x.parts.size+' 筆可選料件'))+'</option>').join('');
- const os=state.orders.filter(o=>matching([o.name,o.machine,o.vendor,o.internal,o.mr,o.po,...Object.values(o.custom??{})],$('search').value)&&($('filter').value==='all'||o.received===($('filter').value==='received')));
+ const os=state.orders.filter(o=>matching([o.name,o.machine,o.vendor,o.internal,o.mr,o.po,orderReference(o),...Object.values(o.custom??{})],$('search').value)&&($('filter').value==='all'||o.received===($('filter').value==='received')));
  renderTable(os,'orders');
  const ps=state.parts.filter(p=>matching([p.name,p.machine,p.vendor,p.internal,...Object.values(p.custom??{})],$('part-search').value));
  renderTable(ps,'parts');
