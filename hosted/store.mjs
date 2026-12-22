@@ -21,7 +21,7 @@ export function connect(connectionString,tls=true,ca){
  url.search='';
  return new pg.Pool({connectionString:url.href,ssl:tls?tlsOptions(ca):undefined,max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000});
 }
-const structural=new Set(['field','field-order','column-layout','field-remove','field-restore','column-visibility','row-remove','row-restore']);
+const structural=new Set(['field','field-order','column-layout','field-remove','field-restore','column-visibility','row-remove','row-restore','catalog-class']);
 function memberView(state,role){
  if(role==='owner')return state;
  const {removedOrders,removedParts,removedFields,...visible}=state;
@@ -85,7 +85,7 @@ export function store(pool,owner){
    return memberView((await c.query('SELECT state FROM parts_orders.ledger WHERE id=1')).rows[0].state,role);
   }),
   write:(digest,a)=>tx(async c=>{
-   const role=await auth(c,digest,structural.has(a.type));
+   const role=await auth(c,digest,structural.has(a.type)||(a.type==='catalog-links'&&Object.hasOwn(a,'machineNames')));
    const old=(await c.query('SELECT rev,state FROM parts_orders.ledger WHERE id=1 FOR UPDATE')).rows[0];
    if(a.type==='part'&&a.id&&a.baseRevision!==old.rev)throw conflict();
    let next;

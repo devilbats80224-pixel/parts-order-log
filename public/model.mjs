@@ -255,12 +255,115 @@ function setVisibility(s,a){
  s.hiddenColumns={...s.hiddenColumns,[scope]:[...hidden]};
 }
 
+export const catalogClasses=s=>s.catalogClasses??[];
+const parentKind={model:null,machine:'model',module:'machine'};
+const categoryLabel=v=>{
+ if(typeof v!=='string'||!v.trim()||v.trim().length>80||/[\x00-\x1f]/.test(v.trim()))throw Error('分類名稱須為 1 到 80 字。');
+ return v.trim();
+};
+function checkClass(list,v,except=''){
+ if(!Object.hasOwn(parentKind,v.kind)||
+    (v.kind==='model'?v.parentId!=='':list.find(n=>n.id===v.parentId)?.kind!==parentKind[v.kind]))
+   throw Error('請依機型、機台、部位／模組選擇上層分類。');
+ if(list.some(n=>n.id!==except&&n.kind===v.kind&&n.parentId===v.parentId&&labelKey(n.label)===labelKey(v.label)))
+   throw Error('這個分類內已有相同名稱。');
+}
+function catalogPathOf(list,id){
+ const byId=new Map(list.map(n=>[n.id,n]));
+ const path=[];
+ let current=byId.get(id);
+ while(current&&path.length<3){path.unshift(current);current=byId.get(current.parentId);}
+ return path;
+}
+export const catalogPath=(s,id)=>catalogPathOf(catalogClasses(s),id);
+export function catalogInClass(s,part,category){
+ if(!category)return true;
+ if(category==='unclassified')return !(part.classIds??[]).length;
+ return (part.classIds??[]).some(id=>catalogPath(s,id).some(n=>n.id===category));
+}
+const searchPartText=v=>norm(v).replace(/[\s\-‐‑–—_./]+/g,'');
+export function catalogOffers(s,key,limit=25){
+ const q=searchPartText(key);
+ if(q.length<2)return [];
+ const rank=p=>{
+  const codes=[p.vendor,p.internal].map(searchPartText).filter(Boolean);
+  if(codes.includes(q))return 0;
+  if(codes.some(v=>v.startsWith(q)))return 1;
+  if(codes.some(v=>v.includes(q)))return 2;
+  if(searchPartText(p.name).includes(q))return 3;
+  return 4;
+ };
+ return s.parts.map(p=>[rank(p),p]).filter(([rank])=>rank<4).sort((a,b)=>a[0]-b[0]).slice(0,limit).map(([,p])=>p);
+}
+function linkIds(list,ids){
+ if(!Array.isArray(ids)||ids.length>100||ids.some(k=>typeof k!=='string'||!list.some(n=>n.id===k&&n.kind!=='model')))
+  throw Error('請選擇正確的機台或部位／模組。');
+ return [...new Set(ids)];
+}
+function editCatalogClass(s,a){
+ checkRev(s,a);
+ const list=[...catalogClasses(s)],i=list.findIndex(n=>n.id===a.id);
+ if(a.op==='create'){
+  if(list.length>=1000)throw Error('分類已達上限。');
+  const n={id:id(),kind:a.kind,parentId:a.parentId??'',label:categoryLabel(a.label)};
+  checkClass(list,n);list.push(n);
+ }else{
+  if(i<0)throw Error('找不到這筆分類。');
+  const n=list[i];
+  if(a.op==='rename'||a.op==='move'){
+   const next=a.op==='rename'?{...n,label:categoryLabel(a.label)}:{...n,parentId:a.parentId};
+   checkClass(list,next,n.id);list[i]=next;
+  }else if(a.op==='remove'){
+   if(list.some(x=>x.parentId===n.id)||[...s.parts,...(s.removedParts??[]).map(e=>e.record)].some(p=>p.classIds?.includes(n.id)))
+    throw Error('先處理這個分類的下層或料件關聯，再移除分類。');
+   list.splice(i,1);
+  }else if(a.op==='reorder'){
+   if(a.direction!==-1&&a.direction!==1)throw Error('請選擇移動方向。');
+   const siblings=list.flatMap((x,j)=>x.parentId===n.parentId?[j]:[]);
+   const j=siblings[siblings.indexOf(i)+a.direction];
+   if(j===undefined)throw Error('這個分類已在最前或最後。');
+   [list[i],list[j]]=[list[j],list[i]];
+  }else throw Error('不支援這個分類操作。');
+ }
+ s.catalogClasses=list;
+}
+function editCatalogLinks(s,a){
+ checkRev(s,a);
+ const part=s.parts.find(p=>p.id===a.id);
+ if(!part||!['add','replace'].includes(a.mode))throw Error('找不到要關聯的料件。');
+ const list=[...catalogClasses(s)], chosen=linkIds(list,a.classIds??[]);
+ if(Object.hasOwn(a,'machineNames')){
+  if(typeof a.machineNames!=='string'||a.machineNames.length>2000||!list.some(n=>n.id===a.modelId&&n.kind==='model'))
+   throw Error('請先選機型，再輸入機台名稱。');
+  const names=a.machineNames.split(/[,，、;；\r\n]+/).filter(x=>x.trim());
+  if(names.length>25)throw Error('每次最多輸入 25 台機台。');
+  for(const value of names){
+   const label=categoryLabel(value);
+   let machine=list.find(n=>n.kind==='machine'&&n.parentId===a.modelId&&labelKey(n.label)===labelKey(label));
+   if(!machine){
+    if(list.length>=1000)throw Error('分類已達上限。');
+    machine={id:id(),kind:'machine',parentId:a.modelId,label};list.push(machine);
+   }
+   chosen.push(machine.id);
+  }
+ }
+ const classIds=linkIds(list,[...(a.mode==='add'?(part.classIds??[]):[]),...chosen]);
+ s.catalogClasses=list;
+ s.parts=s.parts.map(x=>x.id===part.id?{...x,classIds}:x);
+}
+
 export function save(s,a){
- if(a.type==='part'){
+ if(a.type==='catalog-class'){
+   editCatalogClass(s,a);
+ }else if(a.type==='catalog-links'){
+   editCatalogLinks(s,a);
+ }else if(a.type==='part'){
    const p={id:a.id||id(),name:str(a.name),machine:str(a.machine),vendor:str(a.vendor),internal:str(a.internal),cents:money(a.price)};
    if(a.id&&!s.parts.some(x=>x.id===a.id))throw Error('找不到這筆料件。');
    stockValid(s,p);
    const old=s.parts.find(x=>x.id===p.id);
+   if(old?.classIds)p.classIds=[...old.classIds];
+   if(Object.hasOwn(a,'classId')&&a.classId)p.classIds=linkIds(catalogClasses(s),[...(p.classIds??[]),a.classId]);
    if(a.custom!=null||old?.custom!=null)p.custom={...archivedValues(s,old,'parts'),...custom(s,{...old?.custom,...a.custom},'parts')};
    s.parts=old?s.parts.map(x=>x.id===p.id?p:x):[...s.parts,p];
  }else if(a.type==='field'){
