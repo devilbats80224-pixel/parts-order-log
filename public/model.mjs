@@ -335,6 +335,17 @@ export function catalogPathsForPart(s,part){
  if(paths.length)return paths;
  return roots.length?[[roots[0]]]:[];
 }
+export function catalogMachineCandidates(s,modelId){
+ const nodes=catalogClasses(s),model=nodes.find(n=>n.id===modelId&&n.kind==='model');if(!model)return [];
+ const known=new Map(nodes.filter(n=>n.kind==='machine'&&n.parentId===modelId).map(n=>[labelKey(n.label),{label:n.label,id:n.id}]));
+ for(const part of activeParts(s)){
+  const paths=catalogPathsForPart(s,part);
+  if(part.machineModel&&labelKey(part.machineModel)!==labelKey(model.label))continue;
+  if(paths.length&&!paths.some(p=>p[0].id===modelId))continue;
+  for(const label of splitMachineNames(part.machine))if(!known.has(labelKey(label)))known.set(labelKey(label),{label,id:''});
+ }
+ return [...known.values()];
+}
 export function catalogMachineLabels(s,part){
  const linked=catalogPathsForPart(s,part).map(path=>path.find(n=>n.kind==='machine')?.label).filter(Boolean);
  return [...new Set(linked.length?linked:splitMachineNames(part.machine))];
@@ -435,8 +446,9 @@ function editCatalogLinks(s,a){
   }
  }
  const classIds=linkIds(list,[...(a.mode==='add'?(part.classIds??[]):[]),...chosen]);
+ const compatibilityNote=a.compatibilityNote===undefined?part.compatibilityNote:textFor(a.compatibilityNote,500);
  s.catalogClasses=list;
- s.parts=s.parts.map(x=>x.id===part.id?{...x,classIds}:x);
+ s.parts=s.parts.map(x=>x.id===part.id?{...x,classIds,...(compatibilityNote===undefined?{}:{compatibilityNote})}:x);
 }
 
 export function save(s,a){
@@ -454,6 +466,7 @@ export function save(s,a){
    stockValid(s,p);
    const old=s.parts.find(x=>x.id===p.id);
    if(old?.classIds)p.classIds=[...old.classIds];
+   if(old?.compatibilityNote!==undefined)p.compatibilityNote=old.compatibilityNote;
    p.machineModel=a.machineModel===undefined?(old?.machineModel??''):textFor(a.machineModel);
    if(Object.hasOwn(a,'classId')&&a.classId)p.classIds=linkIds(catalogClasses(s),[...(p.classIds??[]),a.classId]);
    if(a.custom!=null||old?.custom!=null)p.custom={...archivedValues(s,old,'parts'),...custom(s,{...old?.custom,...a.custom},'parts')};
