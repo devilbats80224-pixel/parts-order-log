@@ -1,5 +1,6 @@
 import {createHash,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {AccessError} from './store.mjs';
+import {decodePartPhoto,PART_PHOTO_MAX_BYTES} from './part-photo.mjs';
 const secureHeaders={'cache-control':'no-store','content-type':'application/json; charset=utf-8','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const name='__Host-parts_session';
 const token=()=>randomBytes(32).toString('base64url');
@@ -15,13 +16,13 @@ function session(req){
  if(matching.length!==1||!valid(tok))throw invalid();
  return digest(tok);
 }
-async function body(req){
+async function body(req,max=96000){
  if(!/^application\/json(?:;|$)/i.test(req.headers.get('content-type')??''))throw new AccessError(415,'請從本站網頁操作。');
  const reader=req.body?.getReader(), decoder=new TextDecoder();let s='',size=0;
  if(!reader)throw new AccessError(422,'缺少資料。');
  try{while(true){
   const {value,done}=await reader.read();if(done)break;
-  size+=value.byteLength;if(size>96000)throw new AccessError(413,'這次儲存的資料太多。');
+  size+=value.byteLength;if(size>max)throw new AccessError(413,'這次儲存的資料太多。');
   s+=decoder.decode(value,{stream:true});
  }}finally{await reader.cancel().catch(()=>{});}
  try{
@@ -37,7 +38,14 @@ export function handler(store,origin,owner){
   try{
    const url=new URL(req.url);
    const path=url.pathname==='/api/gateway'?url.searchParams.get('__r'):url.pathname.slice(5);
+   const photo=typeof path==='string'&&path.startsWith('part-photo/')?path.slice('part-photo/'.length):null;
    if(req.method==='GET'){
+    if(path==='part-photo')return response({partIds:await store.listPartPhotos(session(req))});
+    if(uuid(photo)){
+     const bytes=await store.readPartPhoto(session(req),photo);
+     if(!bytes)return response({error:'這個料件沒有圖片。'},404);
+     return new Response(bytes,{headers:{...secureHeaders,'content-type':'image/jpeg','cross-origin-resource-policy':'same-origin'}});
+    }
     if(path==='access'){
      let role=null;
      try{role=await store.inspect(session(req));}catch(e){if(e.status!==401)throw e;}
@@ -45,8 +53,17 @@ export function handler(store,origin,owner){
     }
     if(path==='state')return response(await store.read(session(req)));
     if(path==='invites')return response({invites:await store.listInvites(session(req))});
-   }else if(req.method==='POST'){
+   }else if(req.method==='POST'||req.method==='DELETE'){
     if(req.headers.get('Origin')!==origin||req.headers.get('Sec-Fetch-Site')==='cross-site')throw new AccessError(403,'請從指定的本站網址操作。');
+    if(uuid(photo)){
+     const d=session(req);
+     if(req.method==='DELETE'){await store.removePartPhoto(d,photo);return response({ok:true});}
+     await store.checkPartPhotoWrite(d);
+     const input=await body(req,Math.ceil(PART_PHOTO_MAX_BYTES / 3)*4+32);
+     if(Object.keys(input).length!==1||!Object.hasOwn(input,'data'))throw new AccessError(422,'缺少圖片。');
+     await store.writePartPhoto(d,photo,decodePartPhoto(input.data));return response({ok:true});
+    }
+    if(req.method!=='POST')return response({error:'找不到此操作。'},404);
     const a=await body(req);
     if(path==='enter'){
      if(!valid(a.code)||!['owner','invite'].includes(a.mode))throw invalid();
