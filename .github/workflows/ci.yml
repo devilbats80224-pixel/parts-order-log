@@ -62,6 +62,15 @@ jobs:
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
+      - name: Optional private part photos on phone and desktop
+        run: |
+          set -o pipefail
+          node browser/part-photo.mjs 2>&1 | tee /tmp/parts-photo-ci.log || {
+            printf '### Failed: Optional part photos on phone and desktop\nExpected: empty rows stay blank; compact thumbnails open and dismiss; owners can add, replace and remove while invited members can only view.\nActual (first failing case):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            head -80 /tmp/parts-photo-ci.log >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
   hosted-regression:
     name: Private hosted Postgres and browser
     runs-on: ubuntu-latest
@@ -93,7 +102,7 @@ jobs:
         run: |
           set -o pipefail
           node integration/postgres.mjs 2>&1 | tee /tmp/parts-hosted-ci.log || {
-            printf '### Failed: Private invitation, SQL permissions and revocation\nExpected: isolated Postgres and mobile-width access controls pass.\nActual (first failure and case):\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            printf '### Failed: Private invitation, SQL permissions and revocation\nExpected: isolated Postgres and mobile-width access controls pass, including actual private JPEG upload and member readback, mutation denial, RLS, and revocation.\nActual (first failure and case):\n```\n' >> "$GITHUB_STEP_SUMMARY"
             head -100 /tmp/parts-hosted-ci.log >> "$GITHUB_STEP_SUMMARY"
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
