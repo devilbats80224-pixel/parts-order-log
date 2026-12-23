@@ -18,14 +18,18 @@ if(url.hostname!=='127.0.0.1'||url.username!=='postgres'||url.pathname!=='/parts
 const admin=new pg.Pool({connectionString:fixture});
 let pool,server,browser;
 const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
+import {syntheticPartJpeg} from '../test-fixtures/part-photo.mjs';
 const run=async()=>{
  assert.equal(config.outputDirectory,'dist');assert.equal(config.buildCommand,'npm run build');
  for(const path of [...siteFiles,'_release.json'])assert.ok((await readFile(new URL('../'+config.outputDirectory+'/'+path,import.meta.url))).byteLength);
- assert.deepEqual(config.rewrites,['access','state','enter','logout','invite','invites','revoke'].map(name=>({source:'/api/'+name,destination:'/api/gateway?__r='+name})));
+ assert.deepEqual(config.rewrites,[...['access','state','enter','logout','invite','invites','revoke','part-photo'].map(name=>({source:'/api/'+name,destination:'/api/gateway?__r='+name})),{source:'/api/part-photo/:id',destination:'/api/gateway?__r=part-photo/:id'}]);
  const boot=await admin.query("select current_database() AS db, to_regnamespace('parts_orders') AS app");
  assert.deepEqual(boot.rows,[{db:'parts_ci',app:null}]);
  await admin.query("CREATE ROLE parts_orders_runtime LOGIN PASSWORD 'ci-runtime-only'; CREATE ROLE fixture_anon NOLOGIN");
  await admin.query(await readFile(new URL('../db/parts-orders-private.sql',import.meta.url),'utf8'));
+ await admin.query(await readFile(new URL('../db/parts-orders-part-photos.sql',import.meta.url),'utf8'));
+ const photoAcl=(await admin.query("select has_table_privilege('fixture_anon','parts_orders.part_photos','select') AS anon, (select relrowsecurity from pg_class where oid='parts_orders.part_photos'::regclass) AS rls")).rows[0];
+ assert.deepEqual(photoAcl,{anon:false,rls:true});
  const privileges=(await admin.query(`select has_schema_privilege('fixture_anon','parts_orders','usage') AS anon,
   has_table_privilege('parts_orders_runtime','parts_orders.ledger','delete') AS deletes,
   has_table_privilege('parts_orders_runtime','parts_orders.ledger','update') AS writes,
@@ -90,6 +94,34 @@ const run=async()=>{
  const choice=await req('state',{type:'create',rows:[{partId:alt.id,qty:4,key:part.internal,offerRevision:alt}]},member);
  assert.equal(choice.status,200);
  const altOrder=(await choice.json()).orders[0];assert.equal(altOrder.vendor,'DEMO-PRIVATE-ALT');assert.equal(altOrder.machine,'ALT-PG');assert.equal(altOrder.totalCents,6880);
+ const picture=syntheticPartJpeg(), data=picture.toString('base64'), route='part-photo/'+part.id;
+ assert.equal((await req(route)).status,401);
+ assert.equal((await req('part-photo')).status,401);
+ assert.equal((await req(route,{data})).status,401);
+ assert.equal((await req(route,{data},member)).status,403);
+ assert.equal((await req(route,{data},owner,'https://other.invalid')).status,403);
+ assert.equal((await req(route,{data:'eeee'},owner)).status,422);
+ assert.equal((await req('part-photo/'+crypto.randomUUID(),{data},owner)).status,404);
+ assert.deepEqual(await (await req('part-photo',undefined,member)).json(),{partIds:[]});
+ const beforePicture=await (await req('state',undefined,owner)).json();
+ assert.equal((await req(route,{data},owner)).status,200);
+ const getPicture=await req(route,undefined,member);
+ assert.equal(getPicture.status,200);
+ assert.equal(getPicture.headers.get('content-type'),'image/jpeg');
+ assert.equal(getPicture.headers.get('cache-control'),'no-store');
+ assert.equal(getPicture.headers.get('cross-origin-resource-policy'),'same-origin');
+ assert.deepEqual(Buffer.from(await getPicture.arrayBuffer()),picture);
+ assert.deepEqual(await (await req('part-photo',undefined,member)).json(),{partIds:[part.id]});
+ assert.equal((await req('part-photo/'+alt.id,undefined,member)).status,404);
+ const replacement=syntheticPartJpeg(1);
+ assert.equal((await req(route,{data:replacement.toString('base64')},owner)).status,200);
+ assert.deepEqual(Buffer.from(await (await req(route,undefined,member)).arrayBuffer()),replacement);
+ const erase=(c,o=origin)=>api(new Request(origin+'/api/gateway?__r='+route,{method:'DELETE',headers:{origin:o,cookie:c}}));
+ assert.equal((await erase(member)).status,403);
+ assert.equal((await erase(owner,'https://other.invalid')).status,403);
+ assert.equal((await erase(owner)).status,200);
+ assert.equal((await req(route,undefined,member)).status,404);
+ assert.deepEqual(await (await req('state',undefined,owner)).json(),beforePicture,'image edits must not mutate order history or ledger revision');
  const edits=await Promise.all([req('state',{...order,type:'edit',po:'PO-CONCURRENT-A'},owner),req('state',{...order,type:'edit',po:'PO-CONCURRENT-B'},member)]);
  assert.deepEqual(edits.map(x=>x.status).sort(),[200,409]);
  const edited=(await (await req('state',undefined,owner)).json()).orders.find(o=>o.id===order.id);
@@ -235,8 +267,28 @@ const run=async()=>{
  await p.getByRole('button',{name:'複製邀請連結'}).waitFor();
  const link=await p.getByLabel('新邀請連結').inputValue();
  assert.match(link,/^https:\/\/parts-test\.invalid\/#invite=/);
+ // The private browser and actual Postgres round trip a real, synthetic
+ // canvas JPEG; the independent WebKit/Chromium fixture drives the owner UI.
+ const photoRoute='/api/part-photo/'+part.id;
+ const browserUpload=await p.evaluate(async route=>{
+  const c=document.createElement('canvas');c.width=48;c.height=24;
+  const paint=c.getContext('2d');paint.fillStyle='#005177';paint.fillRect(0,0,48,24);
+  const data=c.toDataURL('image/jpeg',0.8).split(',')[1];
+  const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})});
+  return res.status;
+ },photoRoute);
+ assert.equal(browserUpload,200,'Real browser JPEG upload: expected HTTP 200, actual HTTP '+browserUpload+' after owner browser login and successful SQL/photo API checks.');
  const bc=await browser.newContext(profile);const bp=await bc.newPage();await bp.goto(base+new URL(link).hash);
  await bp.locator('#orders [data-order-id="'+order.id+'"]').getByText('合成測試耗材',{exact:true}).waitFor();
+ const scopedPhoto=bp.locator('#orders [data-order-id="'+order.id+'"] [data-photo-view="'+part.id+'"]');
+ await scopedPhoto.waitFor();
+ await scopedPhoto.locator('img').evaluate(img=>img.decode());
+ assert.equal(await scopedPhoto.locator('img').evaluate(img=>img.naturalWidth),48);
+ await scopedPhoto.click();
+ await bp.locator('#part-photo-dialog[open] #part-photo-image').evaluate(img=>img.decode());
+ assert.equal(await bp.locator('#part-photo-remove').isVisible(),false);
+ await bp.keyboard.press('Escape');
+ await bp.locator('#part-photo-dialog').waitFor({state:'hidden'});
  assert.equal(new URL(bp.url()).hash,'');
  assert.equal(await bp.getByRole('button',{name:'管理邀請'}).count(),0);
  assert.equal(await bp.getByRole('button',{name:'欄位設定',exact:true}).count(),0);
@@ -255,6 +307,7 @@ const run=async()=>{
  await p.getByText('測試同仁 · 已撤銷').waitFor();
  await bp.reload();await bp.getByText('這是私有工作區。',{exact:false}).waitFor();
  assert.equal(await bp.locator('#orders').textContent(),'');
+ assert.equal(await bp.evaluate(async route=>(await fetch(route)).status,photoRoute),401);
  console.log('Private hosted flow passed: real Postgres RLS/select, no anonymous state, strict cookie, only owner invites, one-use concurrency, CAS, browser add/redeem/revoke with two identities.');
 };
 try{await run();}

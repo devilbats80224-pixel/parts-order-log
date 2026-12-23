@@ -1,6 +1,7 @@
 import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogUnitCents,money,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineInput,catalogMachineEditPlan,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 import {mountReleaseClient} from './release-client.mjs';
+import {decodeSafePartPhoto} from './part-photo-input.mjs';
 const webRelease=mountReleaseClient();
 let state,draft=null,busy=false;
 const batchFold=new Map(), periodFold=new Map(), orderScroll=new Map();
@@ -25,6 +26,111 @@ const details=(o={})=>fields(detailInputs(o),o.custom??{});
 const arrived=(l,o,form=false)=>'<label class="check"><input type="checkbox" '+(form?'name="received"':'data-arrival="'+o.id+'"')+
  (o.received?' checked':'')+' aria-label="'+esc(l)+'">'+(form?' '+esc(l):'<span>'+(o.received?'是':'否')+'</span>')+'</label>';
 const owner=()=>['owner','local'].includes(document.documentElement.dataset.partsRole);
+const sharedRole=()=>document.documentElement.dataset.partsRole;
+const photoOwner=()=>sharedRole()==='owner';
+let photoIds=new Set(),photoEnabled=false,photoEpoch=0,photoVersion=0,photoBusy=false;
+const photoPath=id=>'/api/part-photo/'+encodeURIComponent(id);
+const photoURL=id=>photoPath(id)+'?v='+photoVersion;
+function photoCell(row,scope){
+ const id=scope==='orders'?row.partId:row.id, known=photoIds.has(id);
+ if(!photoEnabled||!id)return '';
+ return (known?'<button type="button" class="part-photo-thumb" data-photo-view="'+esc(id)+'" aria-label="放大 '+esc(row.name||row.vendor||row.internal||'料件')+' 的圖片"><img alt="" src="'+esc(photoURL(id))+'" loading="lazy" decoding="async" width="48" height="48"></button> ':'')+
+ (scope==='parts'&&photoOwner()?'<button type="button" class="part-photo-edit" data-photo-edit="'+esc(id)+'">'+(known?'更換圖片':'加圖片')+'</button> ':'');
+}
+function photoControls(row,scope){
+ const id=scope==='orders'?row.partId:row.id;
+ return photoEnabled&&id?'<span data-photo-controls="'+esc(id)+'">'+photoCell(row,scope)+'</span>':'';
+}
+function bindPhotoErrors(holder){
+ for(const image of holder.querySelectorAll('.part-photo-thumb img'))image.addEventListener('error',()=>{image.closest('button').hidden=true;},{once:true});
+}
+function refreshPartPhotoControls(id){
+ for(const scope of ['orders','parts'])for(const el of $(scope).querySelectorAll('[data-photo-controls]')){
+  if(el.dataset.photoControls!==id)continue;
+  const tr=el.closest('tr'),row=getRows(scope).find(r=>r.id===(scope==='orders'?tr.dataset.orderId:tr.dataset.partId));
+  if(!row)continue;
+  el.innerHTML=photoCell(row,scope);bindPhotoErrors(el);
+ }
+}
+async function loadPhotoIds(){
+ if(!['owner','member'].includes(sharedRole()))return;
+ const epoch=++photoEpoch;
+ try{
+  const response=await fetch('/api/part-photo',{cache:'no-store'});
+  if(!response.ok)throw Error('無法讀取料件圖片。');
+  const result=await response.json();
+  if(!Array.isArray(result.partIds)||result.partIds.some(id=>typeof id!=='string'))throw Error('無法讀取料件圖片。');
+  if(epoch!==photoEpoch)return;
+  photoIds=new Set(result.partIds);photoEnabled=true;
+ }catch(e){if(epoch!==photoEpoch)return;photoEnabled=false;photoIds.clear();msg(e.message,true);}
+}
+const photoDialog=()=>$('part-photo-dialog');
+function closePhoto(){if(!photoBusy)photoDialog().close();}
+function showPhoto(id,edit){
+ if(!photoEnabled||(!photoIds.has(id)&&!edit)||edit&&!photoOwner())return;
+ const part=state.parts.find(p=>p.id===id);
+ if(edit&&!part)return;
+ $('part-photo-title').textContent=part?.name||part?.vendor||part?.internal||'料件圖片';
+ $('part-photo-image').hidden=!photoIds.has(id);
+ $('part-photo-image').removeAttribute('src');
+ if(photoIds.has(id))$('part-photo-image').src=photoURL(id);
+ $('part-photo-manage').hidden=!edit;
+ $('part-photo-remove').hidden=!photoIds.has(id);
+ $('part-photo-file').value='';
+ $('part-photo-error').hidden=true;
+ photoDialog().dataset.partId=id;
+ photoDialog().showModal();
+}
+function photoError(value){$('part-photo-error').textContent=value;$('part-photo-error').hidden=false;}
+async function photoJPEG(file){
+ const bitmap=await decodeSafePartPhoto(file);
+ try{
+  let side=1024;
+  while(side>=256){
+   const ratio=Math.min(1,side/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+   const ctx=canvas.getContext('2d',{alpha:false});
+   if(!ctx)throw Error('裝置無法縮小圖片。');
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+   for(const quality of [.84,.68,.5,.36]){
+    const jpeg=canvas.toDataURL('image/jpeg',quality);
+    const data=jpeg.startsWith('data:image/jpeg;base64,')?jpeg.slice(23):'';
+    if(data&&data.length<=262144)return data;
+   }
+   canvas.width=canvas.height=1;side=Math.floor(side*.7);
+  }
+  throw Error('圖片壓縮後仍太大，請換一張。');
+ }finally{bitmap.close();}
+}
+async function changePhoto(remove){
+ const id=photoDialog().dataset.partId;
+ if(photoBusy||!photoOwner()||!photoEnabled||!id||remove&&!photoIds.has(id))return;
+ if(remove&&!window.confirm('確定移除這個料號的圖片？所有連結訂單將不再顯示。'))return;
+ photoBusy=true;$('part-photo-error').hidden=true;
+ const controls=[...$('part-photo-manage').querySelectorAll('button,input')];controls.forEach(x=>x.disabled=true);
+ try{
+  if(!await webRelease.check({force:true}))return;
+  const opts=remove?{method:'DELETE'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:await photoJPEG($('part-photo-file').files[0])})};
+  const response=await fetch(photoPath(id),opts);
+  if(!response.ok){const failure=await response.json().catch(()=>null);throw Error(failure?.error||'圖片儲存失敗。');}
+  ++photoEpoch;++photoVersion;
+  if(remove)photoIds.delete(id);else photoIds.add(id);
+  photoBusy=false;closePhoto();refreshPartPhotoControls(id);msg(remove?'已移除圖片。':'已儲存圖片。');
+ }catch(e){photoError(e.message);}
+ finally{photoBusy=false;controls.forEach(x=>x.disabled=false);}
+}
+$('part-photo-close').onclick=closePhoto;
+$('part-photo-image').onerror=()=>{$('part-photo-image').hidden=true;photoError('圖片暫時無法顯示，請稍後再試。');};
+$('part-photo-manage').onsubmit=e=>{e.preventDefault();changePhoto(false);};
+$('part-photo-remove').onclick=()=>changePhoto(true);
+photoDialog().onclick=e=>{
+ if(e.target!==photoDialog())return;
+ const b=photoDialog().getBoundingClientRect();
+ if(e.clientX<b.left||e.clientX>=b.right||e.clientY<b.top||e.clientY>=b.bottom)closePhoto();
+};
+photoDialog().addEventListener('cancel',e=>{if(photoBusy)e.preventDefault();});
+photoDialog().addEventListener('close',()=>{$('part-photo-image').removeAttribute('src');$('part-photo-file').value='';delete photoDialog().dataset.partId;});
+
 const getRows=scope=>scope==='parts'?activeParts(state):activeOrders(state);
 const columnSet=scope=>visibleLayout(state,scope);
 function readCell(row,scope,id){
@@ -54,7 +160,7 @@ function table(rows,scope,{groups=[],filtering=false}={}){
  const row=row=>{
   const paths=order?[]:catalogPathsForPart(state,row);
   return '<tr '+(order?'data-order-id':'data-part-id')+'="'+esc(row.id)+'"'+(row.received?' class="received"':'')+'>'+
-  rowCells(row,scope,columns)+'<td class="row-actions">'+
+  rowCells(row,scope,columns)+'<td class="row-actions">'+photoControls(row,scope)+
   (order?'<small class="hint" data-order-reference>'+esc(orderReference(row))+'</small> ':
    '<button type="button" class="primary" data-use="'+esc(row.id)+'">帶入訂單</button> '+
    '<button type="button" data-part-links="'+esc(row.id)+'">適用機台／模組</button>'+
@@ -353,6 +459,7 @@ function renderTable(rows,scope,view){
   for(const el of holder.querySelectorAll('[data-batch-id] .table-wrap'))el.scrollLeft=orderScroll.get(el.closest('[data-batch-id]').dataset.batchId)??0;
  }else if(holder.querySelector('.table-wrap'))holder.querySelector('.table-wrap').scrollLeft=before;
  bindHeader(scope);
+ bindPhotoErrors(holder);
 }
 const classKinds={model:'機型',machine:'機台',module:'部位／模組'};
 const classParents={model:null,machine:'model',module:'machine'};
@@ -560,7 +667,7 @@ function render(){
  renderCatalogTree();
  renderTable(ps,'parts');
 }
-async function refresh(){const r=await fetch('/api/state');if(!r.ok)throw Error('無法讀取訂單。');state=await r.json();render();}
+async function refresh(){const r=await fetch('/api/state');if(!r.ok)throw Error('無法讀取訂單。');state=await r.json();await loadPhotoIds();render();}
 async function mutate(a,then,presentError){
  if(busy)return; busy=true;msg('');
  const locked=[...document.querySelectorAll('input[data-arrival]:not(:disabled), #editor button:not(:disabled), .cell-form button:not(:disabled), .grid-controls button:not(:disabled), #orders-draft button:not(:disabled), #parts-draft button:not(:disabled)')];
@@ -753,6 +860,8 @@ $('order-export-button').onclick=()=>offerOrderWorkbook();
 for(const scope of ['orders','parts']){
  $(scope).onclick=e=>{
   const b=e.target.closest('button');if(!b||busy)return;
+  if(b.dataset.photoView){showPhoto(b.dataset.photoView,false);return;}
+  if(b.dataset.photoEdit){showPhoto(b.dataset.photoEdit,true);return;}
   if(b.dataset.cell){startCell(scope,b);return;}
   if(b.dataset.colEdit){gridOptions(scope,'edit',b.dataset.colEdit);return;}
   if(b.dataset.periodToggle){

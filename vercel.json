@@ -30,6 +30,14 @@
     {
       "source": "/api/revoke",
       "destination": "/api/gateway?__r=revoke"
+    },
+    {
+      "source": "/api/part-photo",
+      "destination": "/api/gateway?__r=part-photo"
+    },
+    {
+      "source": "/api/part-photo/:id",
+      "destination": "/api/gateway?__r=part-photo/:id"
     }
   ],
   "headers": [

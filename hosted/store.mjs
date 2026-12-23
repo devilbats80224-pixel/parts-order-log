@@ -54,9 +54,40 @@ export function store(pool,owner){
   if(requireOwner)throw forbidden();
   return 'member';
  }
+ const activePart=(state,id)=>state.parts.some(p=>p.id===id);
+ const visiblePart=(state,id)=>activePart(state,id)||state.orders.some(p=>p.partId===id);
+ const photoMissing=()=>new AccessError(404,'找不到此料件。');
+ const photoCapacity=()=>new AccessError(413,'圖片總容量已滿，請先移除不用的料件圖片。');
+ const readState=async(c,lock=false)=>(await c.query('SELECT state FROM parts_orders.ledger WHERE id=1'+(lock?' FOR SHARE':''))).rows[0].state;
  const insertSession=(c,digest,role,inviteId,proof)=>c.query(`INSERT INTO parts_orders.sessions(digest,role,invite_id,owner_digest,expires_at)
  VALUES ($1,$2,$3,$4,now()+CASE WHEN $2='owner' THEN interval '7 days' ELSE interval '90 days' END)`,[digest,role,inviteId,proof]);
  return {
+  checkPartPhotoWrite:digest=>tx(c=>auth(c,digest,true)),
+  listPartPhotos:digest=>tx(async c=>{
+   await auth(c,digest);
+   const state=await readState(c), visible=new Set([...state.parts.map(p=>p.id),...state.orders.map(o=>o.partId)]);
+   return (await c.query('SELECT part_id FROM parts_orders.part_photos')).rows.map(r=>r.part_id).filter(id=>visible.has(id));
+  }),
+  readPartPhoto:(digest,id)=>tx(async c=>{
+   await auth(c,digest);
+   if(!visiblePart(await readState(c),id))return null;
+   return (await c.query('SELECT jpeg FROM parts_orders.part_photos WHERE part_id=$1',[id])).rows[0]?.jpeg??null;
+  }),
+  writePartPhoto:(digest,id,bytes)=>tx(async c=>{
+   await auth(c,digest,true);
+   // Serialize cap accounting; the existing ledger is only read and locked to
+   // keep the part active through the picture write, not rewritten or versioned.
+   await c.query('SELECT pg_advisory_xact_lock(548108)');
+   if(!activePart(await readState(c,true),id))throw photoMissing();
+   const used=Number((await c.query('SELECT COALESCE(sum(octet_length(jpeg)),0) AS used FROM parts_orders.part_photos WHERE part_id<>$1',[id])).rows[0].used);
+   if(used+bytes.length>33554432)throw photoCapacity();
+   await c.query('INSERT INTO parts_orders.part_photos(part_id,jpeg) VALUES ($1,$2) ON CONFLICT(part_id) DO UPDATE SET jpeg=EXCLUDED.jpeg',[id,bytes]);
+  }),
+  removePartPhoto:(digest,id)=>tx(async c=>{
+   await auth(c,digest,true);
+   await c.query('SELECT pg_advisory_xact_lock(548108)');
+   await c.query('DELETE FROM parts_orders.part_photos WHERE part_id=$1',[id]);
+  }),
   inspect:digest=>tx(c=>auth(c,digest)),
   activateOwner:digest=>tx(c=>insertSession(c,digest,'owner',null,owner)),
   acceptInvite:(inviteDigest,sessionDigest)=>tx(async c=>{

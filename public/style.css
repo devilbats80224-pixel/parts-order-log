@@ -97,3 +97,14 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .release-notice p{margin:0 0 6px}.release-notice a{display:inline-block;padding:8px;font-weight:700}.release-notice button{margin-right:5px}
 
 .catalog-preview-row{margin-block:1rem;min-width:0}.catalog-preview-row legend{overflow-wrap:anywhere;max-width:100%}.catalog-preview-row details{margin-block:.5rem}.catalog-preview-row .warning{font-weight:650}.catalog-preview-row select[multiple]{width:100%;max-width:100%}
+
+/* Optional single catalog-linked photo; use the existing actions cell so the custom grid stays unchanged. */
+.table-wrap td [data-photo-controls]{display:inline-flex;align-items:center;vertical-align:middle;min-height:48px;gap:4px}
+.table-wrap td .part-photo-thumb{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;vertical-align:middle;padding:2px;width:48px;height:48px;min-height:48px;flex:none;background:#f7f7f5;border:1px solid #d5dbd8;border-radius:5px}
+.part-photo-thumb img{display:block;object-fit:contain;width:100%;height:100%;border-radius:3px}
+.table-wrap td .part-photo-edit{font-size:.78rem;min-height:34px;padding:3px 6px;vertical-align:middle}
+#part-photo-dialog{width:min(900px,calc(100vw - 20px));max-height:90dvh;text-align:center}
+#part-photo-image{display:block;width:auto;max-width:100%;max-height:72dvh;margin:12px auto;object-fit:contain}
+#part-photo-manage{text-align:left}
+#part-photo-dialog:has(#part-photo-manage:not([hidden])) #part-photo-image{max-height:52dvh}
+#part-photo-dialog::backdrop{background:#0c2a23b5}
