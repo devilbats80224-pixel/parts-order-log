@@ -267,8 +267,28 @@ const run=async()=>{
  await p.getByRole('button',{name:'複製邀請連結'}).waitFor();
  const link=await p.getByLabel('新邀請連結').inputValue();
  assert.match(link,/^https:\/\/parts-test\.invalid\/#invite=/);
+ // The private browser and actual Postgres round trip a real, synthetic
+ // canvas JPEG; the independent WebKit/Chromium fixture drives the owner UI.
+ const photoRoute='/api/part-photo/'+part.id;
+ const browserUpload=await p.evaluate(async route=>{
+  const c=document.createElement('canvas');c.width=48;c.height=24;
+  const paint=c.getContext('2d');paint.fillStyle='#005177';paint.fillRect(0,0,48,24);
+  const data=c.toDataURL('image/jpeg',0.8).split(',')[1];
+  const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})});
+  return res.status;
+ },photoRoute);
+ assert.equal(browserUpload,200,'real browser JPEG must round-trip to the private store');
  const bc=await browser.newContext(profile);const bp=await bc.newPage();await bp.goto(base+new URL(link).hash);
  await bp.locator('#orders [data-order-id="'+order.id+'"]').getByText('合成測試耗材',{exact:true}).waitFor();
+ const scopedPhoto=bp.locator('#orders [data-order-id="'+order.id+'"] [data-photo-view="'+part.id+'"]');
+ await scopedPhoto.waitFor();
+ await scopedPhoto.locator('img').evaluate(img=>img.decode());
+ assert.equal(await scopedPhoto.locator('img').evaluate(img=>img.naturalWidth),48);
+ await scopedPhoto.click();
+ await bp.locator('#part-photo-dialog[open] #part-photo-image').evaluate(img=>img.decode());
+ assert.equal(await bp.locator('#part-photo-remove').isVisible(),false);
+ await bp.keyboard.press('Escape');
+ await bp.locator('#part-photo-dialog').waitFor({state:'hidden'});
  assert.equal(new URL(bp.url()).hash,'');
  assert.equal(await bp.getByRole('button',{name:'管理邀請'}).count(),0);
  assert.equal(await bp.getByRole('button',{name:'欄位設定',exact:true}).count(),0);
@@ -287,6 +307,7 @@ const run=async()=>{
  await p.getByText('測試同仁 · 已撤銷').waitFor();
  await bp.reload();await bp.getByText('這是私有工作區。',{exact:false}).waitFor();
  assert.equal(await bp.locator('#orders').textContent(),'');
+ assert.equal(await bp.evaluate(async route=>(await fetch(route)).status,photoRoute),401);
  console.log('Private hosted flow passed: real Postgres RLS/select, no anonymous state, strict cookie, only owner invites, one-use concurrency, CAS, browser add/redeem/revoke with two identities.');
 };
 try{await run();}
