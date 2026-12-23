@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {chromium,webkit} from 'playwright';
 import {app} from '../server.mjs';
 import {decodePartPhoto} from '../hosted/part-photo.mjs';
@@ -30,6 +31,8 @@ async function client(engine,role,options){
 }
 const row=(p,id='sample-a')=>p.locator('#parts [data-part-id="'+id+'"]');
 const dialog=p=>p.locator('#part-photo-dialog');
+const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+const photoResponse=(p,id,method)=>p.waitForResponse(r=>new URL(r.url()).pathname==='/api/part-photo/'+id&&r.request().method()===method);
 async function uniformFrames(p){
  const out=[];
  for(const id of ['sample-a','sample-b']){
@@ -44,12 +47,16 @@ async function uniformFrames(p){
 }
 
 async function image(p,color,width=1200,height=800){
+ const id=await dialog(p).getAttribute('data-part-id');assert.ok(id,'photo dialog must bind the selected catalog ID');
  const bytes=await p.evaluate(({color,width,height})=>{
   const c=document.createElement('canvas');c.width=width;c.height=height;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,width,height);
   return c.toDataURL('image/png').split(',')[1];
  },{color,width,height});
  await p.locator('#part-photo-file').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')});
+ const done=photoResponse(p,id,'POST');
  await p.getByRole('button',{name:'儲存圖片',exact:true}).click();
+ const response=await done;assert.equal(response.status(),200,'Selected part image upload expected HTTP 200, actual HTTP '+response.status());
+ await dialog(p).waitFor({state:'hidden'});
  await p.getByText('已儲存圖片。',{exact:true}).waitFor();
 }
 try{
@@ -76,10 +83,20 @@ try{
  await desktop.keyboard.press('Escape');await dialog(desktop).waitFor({state:'hidden'});
  await row(desktop).locator('.part-photo-thumb').click();await desktop.mouse.click(1,1);await dialog(desktop).waitFor({state:'hidden'});
  await phone.getByRole('button',{name:'料號庫',exact:true}).tap();await row(phone).getByRole('button',{name:'更換圖片',exact:true}).tap();
- const old=pictures.get('sample-a');await image(phone,'blue');assert.notDeepEqual(pictures.get('sample-a'),old);
+ const old=digest(pictures.get('sample-a'));await image(phone,'blue');
+ assert.notEqual(digest(pictures.get('sample-a')),old,'replacement must change the exact catalog image bytes after its own POST');
+ await row(phone).locator('.part-photo-thumb').tap();
+ const blue=await phone.locator('#part-photo-image').evaluate(async img=>{
+  await img.decode();const c=document.createElement('canvas');c.width=c.height=1;const ctx=c.getContext('2d');
+  ctx.drawImage(img,0,0,1,1);const [r,g,b]=ctx.getImageData(0,0,1,1).data;return b>r+100&&b>g+100;
+ });
+ assert.equal(blue,true,'replacement preview must display the newly selected blue fixture');
+ await phone.getByRole('button',{name:'關閉圖片'}).tap();await dialog(phone).waitFor({state:'hidden'});
  assert.deepEqual(await phone.locator('#parts [data-column-head]').evaluateAll(es=>es.map(e=>e.dataset.columnHead)),cols);
  await row(phone).getByRole('button',{name:'更換圖片',exact:true}).tap();phone.once('dialog',d=>d.accept());
- await phone.getByRole('button',{name:'移除圖片',exact:true}).tap();await phone.getByText('已移除圖片。',{exact:true}).waitFor();
+ const removed=photoResponse(phone,'sample-a','DELETE');
+ await phone.getByRole('button',{name:'移除圖片',exact:true}).tap();assert.equal((await removed).status(),200);
+ await dialog(phone).waitFor({state:'hidden'});await phone.getByText('已移除圖片。',{exact:true}).waitFor();
  assert.equal(await row(phone).locator('.part-photo-thumb').count(),0);
  await desktop.reload();await desktop.getByRole('button',{name:'料號庫',exact:true}).click();await row(desktop).waitFor();
  assert.equal(await row(desktop).locator('.part-photo-thumb').count(),0);
