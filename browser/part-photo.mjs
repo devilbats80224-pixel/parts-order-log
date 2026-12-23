@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import {chromium,webkit} from 'playwright';
+import {app} from '../server.mjs';
+const server=app(':memory:');
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const base='http://127.0.0.1:'+server.address().port;
+const pictures=new Map(),writes=[];
+let browser,other;
+const seed=await fetch(base+'/api/state',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'create',rows:[{partId:'sample-a',qty:1}]})});
+assert.ok(seed.ok);
+const initial=await seed.json();
+async function client(engine,role,options){
+ const p=await engine.newPage(options);p.setDefaultTimeout(8000);
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.fixtureErrors=errors;
+ await p.route(base+'/api/access',r=>r.fulfill({json:{mode:'shared',role}}));
+ // Independent frontend contract fixture; hosted integration independently
+ // checks same-origin auth, persistence, validation and revocation on real DB.
+ await p.route(base+'/api/part-photo**',async r=>{
+  const req=r.request(),path=new URL(req.url()).pathname,method=req.method(),id=decodeURIComponent(path.slice('/api/part-photo/'.length));
+  if(path==='/api/part-photo')return r.fulfill({json:{partIds:[...pictures.keys()]}});
+  if(method==='GET')return pictures.has(id)?r.fulfill({body:pictures.get(id),contentType:'image/jpeg'}):r.fulfill({status:404});
+  if(role!=='owner')return r.fulfill({status:403});
+  if(method==='POST'){const data=Buffer.from(req.postDataJSON().data,'base64');assert.ok(data.length<=196608);assert.equal(data.readUInt16BE(0),0xffd8);pictures.set(id,data);writes.push([method,id]);return r.fulfill({json:{ok:true}});}
+  if(method==='DELETE'){pictures.delete(id);writes.push([method,id]);return r.fulfill({json:{ok:true}});}
+  return r.fulfill({status:405});
+ });
+ await p.goto(base);await p.getByRole('button',{name:'料號庫',exact:true}).click();
+ await p.locator('#parts [data-part-id="sample-a"]').waitFor();return p;
+}
+const row=(p,id='sample-a')=>p.locator('#parts [data-part-id="'+id+'"]');
+const dialog=p=>p.locator('#part-photo-dialog');
+async function image(p,color){
+ const bytes=await p.evaluate(color=>{
+  const c=document.createElement('canvas');c.width=1200;c.height=800;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,1200,800);
+  return c.toDataURL('image/png').split(',')[1];
+ },color);
+ await p.locator('#part-photo-file').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')});
+ await p.getByRole('button',{name:'儲存圖片',exact:true}).click();
+ await p.getByText('已儲存圖片。',{exact:true}).waitFor();
+}
+try{
+ browser=await webkit.launch();
+ const phone=await client(browser,'owner',{viewport:{width:375,height:812},isMobile:true,hasTouch:true});
+ const cols=await phone.locator('#parts [data-column-head]').evaluateAll(es=>es.map(e=>e.dataset.columnHead));
+ assert.equal(await row(phone).locator('.part-photo-thumb').count(),0);
+ await row(phone).getByRole('button',{name:'加圖片',exact:true}).tap();await image(phone,'red');
+ await row(phone).locator('.part-photo-thumb').waitFor();assert.equal(await row(phone,'sample-b').locator('.part-photo-thumb').count(),0);
+ const h=await row(phone).locator('.part-photo-thumb').boundingBox();assert.ok(h.height<=36&&h.width<=36);
+ await row(phone).locator('.part-photo-thumb').tap();await dialog(phone).waitFor();
+ await phone.locator('#part-photo-image').evaluate(img=>img.decode());
+ assert.equal(await phone.locator('#part-photo-image').evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight)),1024);
+ await phone.getByRole('button',{name:'關閉圖片'}).tap();await dialog(phone).waitFor({state:'hidden'});
+ await phone.getByRole('button',{name:'訂單追蹤',exact:true}).tap();
+ await phone.locator('#orders .part-photo-thumb[data-photo-view="sample-a"]').first().waitFor();
+ other=await chromium.launch();
+ const desktop=await client(other,'member',{viewport:{width:1200,height:800}});
+ await row(desktop).locator('.part-photo-thumb').waitFor();assert.equal(await row(desktop).locator('[data-photo-edit]').count(),0);
+ await row(desktop).locator('.part-photo-thumb').click();await desktop.locator('#part-photo-image').evaluate(img=>img.decode());
+ await desktop.keyboard.press('Escape');await dialog(desktop).waitFor({state:'hidden'});
+ await row(desktop).locator('.part-photo-thumb').click();await desktop.mouse.click(1,1);await dialog(desktop).waitFor({state:'hidden'});
+ await phone.getByRole('button',{name:'料號庫',exact:true}).tap();await row(phone).getByRole('button',{name:'更換圖片',exact:true}).tap();
+ const old=pictures.get('sample-a');await image(phone,'blue');assert.notDeepEqual(pictures.get('sample-a'),old);
+ assert.deepEqual(await phone.locator('#parts [data-column-head]').evaluateAll(es=>es.map(e=>e.dataset.columnHead)),cols);
+ await row(phone).getByRole('button',{name:'更換圖片',exact:true}).tap();phone.once('dialog',d=>d.accept());
+ await phone.getByRole('button',{name:'移除圖片',exact:true}).tap();await phone.getByText('已移除圖片。',{exact:true}).waitFor();
+ assert.equal(await row(phone).locator('.part-photo-thumb').count(),0);
+ await desktop.reload();await desktop.getByRole('button',{name:'料號庫',exact:true}).click();await row(desktop).waitFor();
+ assert.equal(await row(desktop).locator('.part-photo-thumb').count(),0);
+ assert.deepEqual(writes,[['POST','sample-a'],['POST','sample-a'],['DELETE','sample-a']]);
+ assert.deepEqual(await(await fetch(base+'/api/state')).json(),initial);
+ assert.deepEqual(phone.fixtureErrors,[]);assert.deepEqual(desktop.fixtureErrors,[]);
+ console.log('Photo controls: WebKit phone + Chromium desktop, absent/linked/replace/remove, owner/member, actual compressed JPEG, preview close, columns and ledger unchanged.');
+}finally{await browser?.close();await other?.close();await new Promise(r=>server.close(r));}
