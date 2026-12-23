@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomBytes,createHash} from 'node:crypto';
 import {handler} from '../hosted/handler.mjs';
 import {AccessError} from '../hosted/store.mjs';
-import {syntheticPartJpeg} from '../test-fixtures/part-photo.mjs';
+import {syntheticPartJpeg,undersizedPhotoAfterColorStrip} from '../test-fixtures/part-photo.mjs';
 
 test('private part photo route enforces member reads, owner writes and same-origin mutation',async()=>{
  const origin='https://parts-test.invalid', id=crypto.randomUUID(), pictured=syntheticPartJpeg();
@@ -29,6 +29,7 @@ test('private part photo route enforces member reads, owner writes and same-orig
  assert.equal((await send(item,'POST',member,body)).status,403);
  assert.equal((await send(item,'POST',owner,body,'https://other.invalid')).status,403);
  assert.equal((await send(item,'POST',owner,{...body,extra:1})).status,422);
+ assert.equal((await send(item,'POST',owner,{data:undersizedPhotoAfterColorStrip().toString('base64')})).status,422);
  assert.equal(writes,0);
  assert.equal((await send(item,'POST',owner,body)).status,200);
  const result=await send(item,'GET',member);

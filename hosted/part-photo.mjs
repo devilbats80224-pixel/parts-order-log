@@ -34,7 +34,7 @@ export function decodePartPhoto(input){
   const marker=x[at++];
   if(entropy&&(marker===0||marker>=208&&marker<=215))continue;
   entropy=false;
-  if(marker===217){if(at!==x.length||!frame||!scan)throw invalid();return icc?Buffer.concat([x.subarray(0,icc[0]),x.subarray(icc[1])]):x;}
+  if(marker===217){if(at!==x.length||!frame||!scan||icc&&x.length-(icc[1]-icc[0])<32)throw invalid();return icc?Buffer.concat([x.subarray(0,icc[0]),x.subarray(icc[1])]):x;}
   // APP0/APP14 interoperability, JPEG quantization/Huffman/restart tables,
   // baseline or progressive 8-bit frame, and one or more scan headers.
   if(![224,226,238,219,196,221,192,194,218].includes(marker)||at+2>x.length)throw invalid();
