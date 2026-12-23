@@ -277,7 +277,7 @@ const run=async()=>{
   const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})});
   return res.status;
  },photoRoute);
- assert.equal(browserUpload,200,'real browser JPEG must round-trip to the private store');
+ assert.equal(browserUpload,200,'Real browser JPEG upload: expected HTTP 200, actual HTTP '+browserUpload+' after owner browser login and successful SQL/photo API checks.');
  const bc=await browser.newContext(profile);const bp=await bc.newPage();await bp.goto(base+new URL(link).hash);
  await bp.locator('#orders [data-order-id="'+order.id+'"]').getByText('合成測試耗材',{exact:true}).waitFor();
  const scopedPhoto=bp.locator('#orders [data-order-id="'+order.id+'"] [data-photo-view="'+part.id+'"]');
