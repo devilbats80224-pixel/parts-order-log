@@ -34,7 +34,7 @@ const photoURL=id=>photoPath(id)+'?v='+photoVersion;
 function photoCell(row,scope){
  const id=scope==='orders'?row.partId:row.id, known=photoIds.has(id);
  if(!photoEnabled||!id)return '';
- return (known?'<button type="button" class="part-photo-thumb" data-photo-view="'+esc(id)+'" aria-label="放大 '+esc(row.name||row.vendor||row.internal||'料件')+' 的圖片"><img alt="" src="'+esc(photoURL(id))+'" loading="lazy" decoding="async" width="30" height="30"></button> ':'')+
+ return (known?'<button type="button" class="part-photo-thumb" data-photo-view="'+esc(id)+'" aria-label="放大 '+esc(row.name||row.vendor||row.internal||'料件')+' 的圖片"><img alt="" src="'+esc(photoURL(id))+'" loading="lazy" decoding="async" width="48" height="48"></button> ':'')+
  (scope==='parts'&&photoOwner()?'<button type="button" class="part-photo-edit" data-photo-edit="'+esc(id)+'">'+(known?'更換圖片':'加圖片')+'</button> ':'');
 }
 function photoControls(row,scope){
@@ -123,7 +123,11 @@ $('part-photo-close').onclick=closePhoto;
 $('part-photo-image').onerror=()=>{$('part-photo-image').hidden=true;photoError('圖片暫時無法顯示，請稍後再試。');};
 $('part-photo-manage').onsubmit=e=>{e.preventDefault();changePhoto(false);};
 $('part-photo-remove').onclick=()=>changePhoto(true);
-photoDialog().onclick=e=>{if(e.target===photoDialog())closePhoto();};
+photoDialog().onclick=e=>{
+ if(e.target!==photoDialog())return;
+ const b=photoDialog().getBoundingClientRect();
+ if(e.clientX<b.left||e.clientX>=b.right||e.clientY<b.top||e.clientY>=b.bottom)closePhoto();
+};
 photoDialog().addEventListener('cancel',e=>{if(photoBusy)e.preventDefault();});
 photoDialog().addEventListener('close',()=>{$('part-photo-image').removeAttribute('src');$('part-photo-file').value='';delete photoDialog().dataset.partId;});
 

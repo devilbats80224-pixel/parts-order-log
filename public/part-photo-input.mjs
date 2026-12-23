@@ -26,14 +26,16 @@ function jpeg(a,v){
  }
  throw bad();
 }
-function png(a,v){
+function png(a,v,fileSize){
  if(a.length<33||v.getUint32(0)!==0x89504e47||v.getUint32(4)!==0x0d0a1a0a||v.getUint32(8)!==13||!ascii(a,12,'IHDR'))throw bad();
  const size=bound(v.getUint32(16),v.getUint32(20));
  for(let at=33;at+8<=a.length;){
+  const end=at+12+v.getUint32(at);
+  if(end>fileSize)throw bad();
   if(ascii(a,at+4,'acTL'))throw animation();
   if(ascii(a,at+4,'IDAT'))return size;
   if(ascii(a,at+4,'IEND'))throw bad();
-  at+=12+v.getUint32(at);
+  at=end;
  }
  throw bad();
 }
@@ -69,7 +71,7 @@ function webp(a,v,fileSize){
 export async function decodeSafePartPhoto(file,decoder=globalThis.createImageBitmap){
  if(!file||!formats.has(file.type)||!file.size||file.size>maxFile)throw new Error('請選擇 20 MB 以下的 JPG、PNG 或 WebP；HEIC 請先轉成 JPG。');
  const a=new Uint8Array(await file.slice(0,maxHeader).arrayBuffer()),v=new DataView(a.buffer);
- const size=file.type==='image/jpeg'?jpeg(a,v):file.type==='image/png'?png(a,v):webp(a,v,file.size);
+ const size=file.type==='image/jpeg'?jpeg(a,v):file.type==='image/png'?png(a,v,file.size):webp(a,v,file.size);
  let bitmap;
  try{bitmap=await decoder(file);}catch{throw new Error('圖片無法開啟，請換一張。');}
  // EXIF orientation can swap axes; all other dimension disagreements fail closed.

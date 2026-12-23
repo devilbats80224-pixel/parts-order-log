@@ -30,11 +30,24 @@ async function client(engine,role,options){
 }
 const row=(p,id='sample-a')=>p.locator('#parts [data-part-id="'+id+'"]');
 const dialog=p=>p.locator('#part-photo-dialog');
-async function image(p,color){
- const bytes=await p.evaluate(color=>{
-  const c=document.createElement('canvas');c.width=1200;c.height=800;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,1200,800);
+async function uniformFrames(p){
+ const out=[];
+ for(const id of ['sample-a','sample-b']){
+  const thumb=row(p,id).locator('.part-photo-thumb');await thumb.waitFor();
+  const b=await thumb.boundingBox();assert.deepEqual([b.width,b.height],[48,48]);
+  const img=thumb.locator('img');await img.scrollIntoViewIfNeeded();
+  out.push(await img.evaluate(async i=>{await i.decode();return [getComputedStyle(i).objectFit,i.naturalWidth/i.naturalHeight];}));
+ }
+ assert.deepEqual(out.map(x=>x[0]),['contain','contain']);
+ assert.ok(out[0][1]>1&&out[1][1]<1,'landscape and portrait stay distinct, not cropped into square bitmaps');
+ assert.equal(await row(p,'sample-c').locator('.part-photo-thumb').count(),0);
+}
+
+async function image(p,color,width=1200,height=800){
+ const bytes=await p.evaluate(({color,width,height})=>{
+  const c=document.createElement('canvas');c.width=width;c.height=height;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,width,height);
   return c.toDataURL('image/png').split(',')[1];
- },color);
+ },{color,width,height});
  await p.locator('#part-photo-file').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')});
  await p.getByRole('button',{name:'儲存圖片',exact:true}).click();
  await p.getByText('已儲存圖片。',{exact:true}).waitFor();
@@ -45,8 +58,8 @@ try{
  const cols=await phone.locator('#parts [data-column-head]').evaluateAll(es=>es.map(e=>e.dataset.columnHead));
  assert.equal(await row(phone).locator('.part-photo-thumb').count(),0);
  await row(phone).getByRole('button',{name:'加圖片',exact:true}).tap();await image(phone,'red');
- await row(phone).locator('.part-photo-thumb').waitFor();assert.equal(await row(phone,'sample-b').locator('.part-photo-thumb').count(),0);
- const h=await row(phone).locator('.part-photo-thumb').boundingBox();assert.ok(h.height<=36&&h.width<=36);
+ await row(phone,'sample-b').getByRole('button',{name:'加圖片',exact:true}).tap();await image(phone,'green',540,1200);
+ await uniformFrames(phone);
  await row(phone).locator('.part-photo-thumb').tap();await dialog(phone).waitFor();
  await phone.locator('#part-photo-image').evaluate(img=>img.decode());
  assert.equal(await phone.locator('#part-photo-image').evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight)),1024);
@@ -55,8 +68,11 @@ try{
  await phone.locator('#orders .part-photo-thumb[data-photo-view="sample-a"]').first().waitFor();
  other=await chromium.launch();
  const desktop=await client(other,'member',{viewport:{width:1200,height:800}});
- await row(desktop).locator('.part-photo-thumb').waitFor();assert.equal(await row(desktop).locator('[data-photo-edit]').count(),0);
- await row(desktop).locator('.part-photo-thumb').click();await desktop.locator('#part-photo-image').evaluate(img=>img.decode());
+ await uniformFrames(desktop);assert.equal(await row(desktop).locator('[data-photo-edit]').count(),0);
+ await row(desktop).locator('.part-photo-thumb').click();const expanded=desktop.locator('#part-photo-image');
+ await expanded.evaluate(img=>img.decode());
+ const aspect=await expanded.evaluate(i=>[i.clientWidth/i.clientHeight,i.naturalWidth/i.naturalHeight]);
+ assert.ok(Math.abs(aspect[0]-aspect[1])<0.02);await expanded.click();assert.equal(await dialog(desktop).isVisible(),true);
  await desktop.keyboard.press('Escape');await dialog(desktop).waitFor({state:'hidden'});
  await row(desktop).locator('.part-photo-thumb').click();await desktop.mouse.click(1,1);await dialog(desktop).waitFor({state:'hidden'});
  await phone.getByRole('button',{name:'料號庫',exact:true}).tap();await row(phone).getByRole('button',{name:'更換圖片',exact:true}).tap();
@@ -67,7 +83,7 @@ try{
  assert.equal(await row(phone).locator('.part-photo-thumb').count(),0);
  await desktop.reload();await desktop.getByRole('button',{name:'料號庫',exact:true}).click();await row(desktop).waitFor();
  assert.equal(await row(desktop).locator('.part-photo-thumb').count(),0);
- assert.deepEqual(writes,[['POST','sample-a'],['POST','sample-a'],['DELETE','sample-a']]);
+ assert.deepEqual(writes,[['POST','sample-a'],['POST','sample-b'],['POST','sample-a'],['DELETE','sample-a']]);
  assert.deepEqual(await(await fetch(base+'/api/state')).json(),initial);
  assert.deepEqual(phone.fixtureErrors,[]);assert.deepEqual(desktop.fixtureErrors,[]);
  console.log('Photo controls: WebKit phone + Chromium desktop, absent/linked/replace/remove, owner/member, actual compressed JPEG, preview close, columns and ledger unchanged.');

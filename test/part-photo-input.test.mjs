@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {decodeSafePartPhoto} from '../public/part-photo-input.mjs';
 import {syntheticPartJpeg} from '../test-fixtures/part-photo.mjs';
 function png(w,h,animated=false){
- const a=Buffer.alloc(animated?53:41);
+ const a=Buffer.alloc(animated?53:45);
  Buffer.from('89504e470d0a1a0a0000000d49484452','hex').copy(a);
  a.writeUInt32BE(w,16);a.writeUInt32BE(h,20);a[24]=8;a[25]=2;
  a.write(animated?'acTL':'IDAT',37);return a;
@@ -34,4 +34,13 @@ test('part photo preflight accepts supported static headers and rejects animated
   [file('webp',webp(8,8,true)),/動態/],[file('webp',webp(8,8,false,9)),/無法辨識/],[file('heic',png(8,8)),/HEIC/]])
   await assert.rejects(decodeSafePartPhoto(x,decoder),reason);
  assert.equal(decodes,3);
+});
+
+test('PNG IDAT needs its original declared bytes and CRC before decoder is invoked',async()=>{
+ const extra=png(8,8);extra.writeUInt32BE(20,33);
+ let n=0;
+ for(const bytes of [extra,png(8,8).subarray(0,44)]){
+  await assert.rejects(decodeSafePartPhoto(file('png',bytes),()=>{n++;throw Error('unexpected decoder call');}),/無法辨識/);
+ }
+ assert.equal(n,0);
 });
