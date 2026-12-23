@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
 import {app} from '../server.mjs';
+import {decodePartPhoto} from '../hosted/part-photo.mjs';
 const server=app(':memory:');
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const base='http://127.0.0.1:'+server.address().port;
@@ -20,7 +21,7 @@ async function client(engine,role,options){
   if(path==='/api/part-photo')return r.fulfill({json:{partIds:[...pictures.keys()]}});
   if(method==='GET')return pictures.has(id)?r.fulfill({body:pictures.get(id),contentType:'image/jpeg'}):r.fulfill({status:404});
   if(role!=='owner')return r.fulfill({status:403});
-  if(method==='POST'){const data=Buffer.from(req.postDataJSON().data,'base64');assert.ok(data.length<=196608);assert.equal(data.readUInt16BE(0),0xffd8);pictures.set(id,data);writes.push([method,id]);return r.fulfill({json:{ok:true}});}
+  if(method==='POST'){const data=decodePartPhoto(req.postDataJSON().data);pictures.set(id,data);writes.push([method,id]);return r.fulfill({json:{ok:true}});}
   if(method==='DELETE'){pictures.delete(id);writes.push([method,id]);return r.fulfill({json:{ok:true}});}
   return r.fulfill({status:405});
  });

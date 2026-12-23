@@ -1,6 +1,7 @@
 import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogUnitCents,money,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineInput,catalogMachineEditPlan,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 import {mountReleaseClient} from './release-client.mjs';
+import {decodeSafePartPhoto} from './part-photo-input.mjs';
 const webRelease=mountReleaseClient();
 let state,draft=null,busy=false;
 const batchFold=new Map(), periodFold=new Map(), orderScroll=new Map();
@@ -82,12 +83,8 @@ function showPhoto(id,edit){
 }
 function photoError(value){$('part-photo-error').textContent=value;$('part-photo-error').hidden=false;}
 async function photoJPEG(file){
- if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024)
-  throw Error('請選擇 20 MB 以下的 JPG、PNG 或 WebP 圖片。');
- let bitmap;
- try{bitmap=await createImageBitmap(file);}catch{throw Error('圖片無法開啟，請換一張。');}
+ const bitmap=await decodeSafePartPhoto(file);
  try{
-  if(!bitmap.width||!bitmap.height||bitmap.width*bitmap.height>50000000)throw Error('圖片太大，請先縮小。');
   let side=1024;
   while(side>=256){
    const ratio=Math.min(1,side/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');

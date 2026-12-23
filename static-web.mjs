@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-export const siteFiles=['index.html','app.mjs','model.mjs','sharing.mjs','release-client.mjs','style.css',
+export const siteFiles=['index.html','app.mjs','model.mjs','sharing.mjs','release-client.mjs','part-photo-input.mjs','style.css',
  'material-import.mjs','material-ui.mjs','catalog-import.mjs','catalog-import-ui.mjs','order-export.mjs','xlsx-reader.mjs','vendor/fflate.mjs'];
 const allowed=new Set([...siteFiles,'_release.json']);
 export const defaultSiteRoot=new URL('./dist/',import.meta.url);
