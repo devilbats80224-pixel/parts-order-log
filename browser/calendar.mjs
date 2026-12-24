@@ -64,6 +64,7 @@ try{
  assert.equal(await older.locator('[data-order-note]').textContent(),'備註：測試員：等供應商回覆');
  await older.getByRole('button',{name:'第 1 單編輯備註',exact:true}).click();
  await older.getByLabel('訂單備註',{exact:true}).fill('已收到交期');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'320px note editor stays within viewport');
  await older.getByRole('button',{name:'儲存備註',exact:true}).click();
  await page.getByText('訂單備註已儲存。',{exact:true}).waitFor();
  assert.equal(noteWrites,1);

@@ -184,8 +184,9 @@ function table(rows,scope,{groups=[],filtering=false}={}){
    '<span aria-hidden="true">'+(folded?'▸':'▾')+'</span> <strong data-batch-reference>'+esc(orderName)+'</strong></button>'+
    (g.openedAt?'<time data-batch-opened data-opened-local="'+esc(opened)+'" datetime="'+esc(g.openedAt)+'" title="'+esc(opened)+'（台北）" aria-label="開單時間（台北）：'+esc(opened)+'">'+esc(opened)+'</time>':
     '<span data-batch-opened>時間未記錄</span>')+'<span class="order-line-count">'+g.rows.length+' 筆</span></div>'+
-   (g.note?'<p class="order-note" data-order-note title="'+esc(g.note)+'"><strong>備註：</strong>'+esc(g.note)+'</p>':'')+
-   (owner()?'<button type="button" data-batch-note="'+esc(g.id)+'" aria-label="'+esc(orderName)+'編輯備註">編輯備註</button>':'')+
+   ((g.note||owner())?'<div class="order-note-line">'+
+    (g.note?'<p class="order-note" data-order-note title="'+esc(g.note)+'"><strong>備註：</strong>'+esc(g.note)+'</p>':'')+
+    (owner()?'<button type="button" data-batch-note="'+esc(g.id)+'" aria-label="'+esc(orderName)+'編輯備註">'+(g.note?'編輯備註':'新增備註')+'</button>':'')+'</div>':'')+
 
    (folded?'':grid(g.visibleRows,orderName+'料件表')+
     '<div class="order-actions"><strong>本單合計：NT$ '+fmt(g.totalCents)+'</strong>'+
@@ -218,7 +219,7 @@ function editBatchNote(button,id){
    if(note.value.trim()===group.note){form.remove();button.focus();return;}
    mutate({type:'batch-note',batchId:id,baseRevision,note:note.value},()=>msg('訂單備註已儲存。'),error=>msg(error,true));
  };
- button.after(form);note.focus();
+ button.closest('.order-note-line').after(form);note.focus();
 }
 
 function focusHeader(scope,id,orderId){

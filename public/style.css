@@ -68,6 +68,7 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 @media(max-width:550px){.catalog-filters>label{min-width:0;flex:1 1 100px}.catalog-filters select{width:100%;min-width:0}}
 
 .order-line{gap:6px}.order-line time{white-space:nowrap}
+.order-note-line{display:flex;align-items:center;gap:4px;min-width:0;padding-right:8px}.order-note-line .order-note{min-width:0;flex:1}.order-note-line button{flex:none;font-size:.8rem;min-height:32px;padding:3px 6px}.batch-note-editor textarea{max-width:100%}
 .order-note{margin:0;padding:0 8px 5px;font-size:.8rem;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 [data-batch-folded=true] .order-note{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .order-draft-note{margin-top:8px}.order-draft-note textarea{font:inherit;color:inherit;width:100%;max-width:100%;border:1px solid #acbdb0;border-radius:8px;padding:6px;resize:vertical}
