@@ -80,3 +80,27 @@ test('once handed off, 第 2 單 remains the same through removal, append and re
  save(s,{type:'row-restore',scope:'orders',id:older.id,version:s.removedOrders.find(x=>x.record.id===older.id).record.version});
  assert.equal(keys().old,1);assert.equal(keys().keep,2);
 });
+
+test('editing a batch note changes only selected active and archived member notes; append and restore retain it',async()=>{
+ const {fresh,save,orderBatches,filterOrderBatches}=await import('../public/model.mjs');
+ const s=fresh(),line={partId:'sample-a',qty:1};
+ save(s,{type:'create',batchNote:'原批次',rows:[line,line]});
+ const g=orderBatches(s)[0],archived=g.rows[0],active=g.rows[1];
+ save(s,{type:'row-remove',scope:'orders',id:archived.id,version:archived.version});
+ save(s,{type:'create',batchNote:'其他批次',rows:[line]});
+ const other=s.orders.find(x=>x.batchId!==g.id),otherBefore=structuredClone(other),oldTrash=structuredClone(s.removedOrders[0]),activeBefore=structuredClone(active);
+ assert.throws(()=>save(s,{type:'batch-note',batchId:g.id,baseRevision:s.revision-1,note:'不准寫'}),/重新載入/);
+ save(s,{type:'batch-note',batchId:g.id,baseRevision:s.revision,note:'更新交期進度'});
+ assert.deepEqual(s.orders.find(x=>x.id===other.id),otherBefore);
+ const updated=s.orders.find(x=>x.id===active.id);
+ assert.equal(updated.batchNote,'更新交期進度');assert.equal(updated.version,activeBefore.version+1);
+ assert.equal(updated.createdAt,activeBefore.createdAt);assert.equal(updated.batchOpenedAt,activeBefore.batchOpenedAt);
+ assert.equal(s.removedOrders[0].removedAt,oldTrash.removedAt);assert.equal(s.removedOrders[0].index,oldTrash.index);
+ assert.equal(s.removedOrders[0].record.batchNote,'更新交期進度');
+ save(s,{type:'create',batchId:g.id,rows:[line]});
+ const restored=s.removedOrders[0].record;save(s,{type:'row-restore',scope:'orders',id:restored.id,version:restored.version});
+ assert.ok(orderBatches(s).find(x=>x.id===g.id).rows.every(x=>x.batchNote==='更新交期進度'));
+ assert.equal(filterOrderBatches(s,{query:'更新交期'}).length,1);
+ save(s,{type:'batch-note',batchId:g.id,baseRevision:s.revision,note:''});
+ assert.ok(orderBatches(s).find(x=>x.id===g.id).rows.every(x=>x.batchNote===''));
+});

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {app} from '../server.mjs';
+import {save} from '../public/model.mjs';
 const require=createRequire(import.meta.url);
 const engineName=process.env.PARTS_CALENDAR_ENGINE||'webkit';
 const engines=require(process.env.PARTS_PLAYWRIGHT_MODULE||'playwright');
@@ -18,7 +19,13 @@ try{
  ];
  engine=await engines[engineName].launch(process.env.PARTS_BROWSER_EXECUTABLE?{executablePath:process.env.PARTS_BROWSER_EXECUTABLE}:undefined);
  const page=await engine.newPage({viewport:{width:320,height:750},hasTouch:true,isMobile:true});
- await page.route('**/api/state',r=>r.fulfill({json:state}));
+ let noteWrites=0;
+ await page.route('**/api/state',r=>{
+  if(r.request().method()==='POST'){
+   const action=r.request().postDataJSON();assert.equal(action.type,'batch-note');noteWrites++;save(state,action);
+  }
+  return r.fulfill({json:state});
+ });
  await page.goto(base);
  await page.locator('[data-batch-id="fixture-date-3"]').waitFor();
  const bounds=await page.locator('#orders-pane .tools').evaluate(el=>{
@@ -55,6 +62,15 @@ try{
  await older.getByRole('button',{name:'收合',exact:true}).click();
  assert.equal(await older.locator('[data-order-id]').count(),0);
  assert.equal(await older.locator('[data-order-note]').textContent(),'備註：測試員：等供應商回覆');
+ await older.getByRole('button',{name:'第 1 單編輯備註',exact:true}).click();
+ await older.getByLabel('訂單備註',{exact:true}).fill('已收到交期');
+ await older.getByRole('button',{name:'儲存備註',exact:true}).click();
+ await page.getByText('訂單備註已儲存。',{exact:true}).waitFor();
+ assert.equal(noteWrites,1);
+ assert.equal(state.orders.find(o=>o.id==='fixture-date-1').batchNote,'已收到交期');
+ assert.equal(state.orders.find(o=>o.id==='fixture-date-2').batchNote,undefined);
+ await page.locator('#search').fill('已收到交期');
+ assert.equal(await older.locator('[data-order-note]').textContent(),'備註：已收到交期');
  await page.locator('#search').fill('第1單');
  assert.equal(await older.locator('[data-order-id]').count(),1);
  assert.equal(await page.locator('[data-batch-id]').count(),1);

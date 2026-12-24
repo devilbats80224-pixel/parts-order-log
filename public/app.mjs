@@ -185,6 +185,8 @@ function table(rows,scope,{groups=[],filtering=false}={}){
    (g.openedAt?'<time data-batch-opened data-opened-local="'+esc(opened)+'" datetime="'+esc(g.openedAt)+'" title="'+esc(opened)+'（台北）" aria-label="開單時間（台北）：'+esc(opened)+'">'+esc(opened)+'</time>':
     '<span data-batch-opened>時間未記錄</span>')+'<span class="order-line-count">'+g.rows.length+' 筆</span></div>'+
    (g.note?'<p class="order-note" data-order-note title="'+esc(g.note)+'"><strong>備註：</strong>'+esc(g.note)+'</p>':'')+
+   (owner()?'<button type="button" data-batch-note="'+esc(g.id)+'" aria-label="'+esc(orderName)+'編輯備註">編輯備註</button>':'')+
+
    (folded?'':grid(g.visibleRows,orderName+'料件表')+
     '<div class="order-actions"><strong>本單合計：NT$ '+fmt(g.totalCents)+'</strong>'+
     (g.visibleRows.length!==g.rows.length?'<span class="hint">包含篩選未顯示列</span>':'')+
@@ -197,6 +199,26 @@ function table(rows,scope,{groups=[],filtering=false}={}){
   [...y.months.values()].map((m,mi)=>period(m,'by-month',mi===0,()=>
    [...m.days.values()].map((d,di)=>period({...d,count:d.groups.length},'by-day',di===0,()=>
     d.groups.map(g=>drawOrder(g,positions.get(g.id))).join(''))).join(''))).join(''))).join('');
+}
+
+function editBatchNote(button,id){
+ if(!owner()||busy)return;
+ const group=orderBatches(state).find(g=>g.id===id);
+ const section=button.closest('[data-batch-id]');
+ if(!group||!section)return;
+ const existing=section.querySelector('.batch-note-editor');
+ if(existing){existing.querySelector('textarea').focus();return;}
+ const form=document.createElement('form');form.className='grid-controls batch-note-editor';
+ form.innerHTML='<label>訂單備註<textarea name="note" maxlength="300" rows="2"></textarea></label><button type="submit" class="primary">儲存備註</button><button type="button" data-note-cancel>取消</button>';
+ const note=form.elements.note;note.value=group.note;
+ const baseRevision=state.revision;
+ form.querySelector('[data-note-cancel]').onclick=()=>{form.remove();button.focus();};
+ form.onsubmit=e=>{
+   e.preventDefault();if(busy||!owner())return;
+   if(note.value.trim()===group.note){form.remove();button.focus();return;}
+   mutate({type:'batch-note',batchId:id,baseRevision,note:note.value},()=>msg('訂單備註已儲存。'),error=>msg(error,true));
+ };
+ button.after(form);note.focus();
 }
 
 function focusHeader(scope,id,orderId){
@@ -877,6 +899,7 @@ for(const scope of ['orders','parts']){
    [...$('orders').querySelectorAll('[data-batch-toggle]')].find(x=>x.dataset.batchToggle===id)?.focus({preventScroll:true});
    return;
   }
+  if(b.dataset.batchNote){editBatchNote(b,b.dataset.batchNote);return;}
   if(b.dataset.batchImport){openMaterial(b.dataset.batchImport);return;}
   if(b.dataset.batchExport){offerOrderWorkbook(b.dataset.batchExport);return;}
   if(b.dataset.batchAdd){begin(undefined,b.dataset.batchAdd);return;}
