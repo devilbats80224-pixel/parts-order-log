@@ -156,7 +156,7 @@ const run=async()=>{
  const retireRow={type:'row-remove',scope:'orders',id:A.id,version:matching.version};
  const retireField={type:'field-remove',scope:'orders',id:fieldId,baseRevision:withCustom.revision};
  const hideColumn={type:'column-visibility',scope:'orders',id:'vendor',hidden:true,baseRevision:withCustom.revision};
- for(const action of [retireRow,retireField,hideColumn,{type:'row-restore',scope:'orders',id:'missing'}, {type:'field-restore',scope:'orders',id:fieldId}]){
+ for(const action of [retireRow,retireField,hideColumn,{type:'batch-note',batchId:A.batchId,baseRevision:withCustom.revision,note:'未授權編輯'},{type:'row-restore',scope:'orders',id:'missing'}, {type:'field-restore',scope:'orders',id:fieldId}]){
   assert.equal((await req('state',action)).status,401);assert.equal((await req('state',action,member)).status,403);
  }
  const fieldHidden=await write(retireField);
@@ -308,6 +308,14 @@ const run=async()=>{
  await bp.reload();await bp.getByText('這是私有工作區。',{exact:false}).waitFor();
  assert.equal(await bp.locator('#orders').textContent(),'');
  assert.equal(await bp.evaluate(async route=>(await fetch(route)).status,photoRoute),401);
+ const beforeNote=await getState(owner);
+ const noteBatch=orderBatches(beforeNote).find(g=>g.rows.some(o=>o.id===order.id));
+ const noteAction={type:'batch-note',batchId:noteBatch.id,baseRevision:beforeNote.revision,note:'合成批次修正備註'};
+ const afterNote=await write(noteAction);
+ assert.equal(orderBatches(afterNote).find(g=>g.id===noteBatch.id).note,noteAction.note);
+ assert.equal(orderBatches(afterNote).find(g=>g.id===noteBatch.id).openedAt,noteBatch.openedAt);
+ assert.equal((await req('state',noteAction,owner)).status,409);
+ assert.deepEqual(afterNote.orders.filter(o=>!noteBatch.rows.some(r=>r.id===o.id)),beforeNote.orders.filter(o=>!noteBatch.rows.some(r=>r.id===o.id)));
  console.log('Private hosted flow passed: real Postgres RLS/select, no anonymous state, strict cookie, only owner invites, one-use concurrency, CAS, browser add/redeem/revoke with two identities.');
 };
 try{await run();}

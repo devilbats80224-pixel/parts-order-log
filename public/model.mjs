@@ -857,6 +857,14 @@ export function save(s,a){
     changes.set(i,next);
    }
    s.orders=s.orders.map((o,i)=>changes.get(i)??o);
+ }else if(a.type==='batch-note'){
+   checkKeys(a,['type','batchId','baseRevision','note']);checkRev(s,a);
+   const group=orderBatches(s).find(g=>g.id===a.batchId);
+   if(!group)throw Error('找不到這張訂單。');
+   const note=textFor(a.note,300),now=new Date().toISOString();
+   const update=o=>orderGroupId(o)===group.id&&o.batchNote!==note?{...o,batchNote:note,version:o.version+1,updatedAt:now}:o;
+   setOrders(s,s.orders.map(update));
+   if(Array.isArray(s.removedOrders))s.removedOrders=s.removedOrders.map(entry=>{const record=update(entry.record);return record===entry.record?entry:{...entry,record};});
  }else if(a.type==='edit'){
    const i=s.orders.findIndex(x=>x.id===a.id);
    if(i<0)throw Error('找不到這筆訂單。');
