@@ -53,6 +53,16 @@ jobs:
           mkdir -p "$old"
           for f in index.html app.mjs model.mjs sharing.mjs style.css; do git show "FETCH_HEAD:public/$f" > "$old/$f"; done
           echo "PARTS_VERIFY_LEGACY_RELEASE_ROOT=$old" >> "$GITHUB_ENV"
+      - name: Actual mobile order and illustrated guide at four widths on both engines
+        run: |
+          set -o pipefail
+          audit_tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$audit_tmp"' EXIT
+          SOP_CAPTURE_DIR="$audit_tmp/capture" node browser/responsive-guide-audit.mjs 2>&1 | tee /tmp/parts-responsive-guide.log || {
+            printf 'Expected actual order, arrival, Excel and readable guide at 320/375/390/430 Chromium/WebKit; first failure:\n' >> "$GITHUB_STEP_SUMMARY"
+            head -60 /tmp/parts-responsive-guide.log >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
       - name: Mobile browser order workflow
         run: |
           set -o pipefail
