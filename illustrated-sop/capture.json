@@ -241,7 +241,688 @@
       ],
       "mode": "mobile",
       "blob": "7aa000c428c6e2dcd836b36760d9d66d929cbfbe"
+    },
+    {
+      "name": "05-edit-desktop.png",
+      "sha256": "2c00954b67e0c1ae4cb532441aae6d94f231c39d75c4dbc4a57f22c72063b862",
+      "bytes": 102581,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "05-save-edit-desktop.png",
+      "sha256": "9790407b27710b5e06b1edf86edd204e425751f8167003b63780d40447cf7f9e",
+      "bytes": 96536,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "06-note-desktop.png",
+      "sha256": "d4477252afa884a1d64707b82e4d8f95ca779babe94ac05381cfe19b10595a48",
+      "bytes": 101974,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "06-note-save-desktop.png",
+      "sha256": "1e458dc33aaf79015f5b8b7f4e5857bc3a84daef74f349878d41e5dfd7ce1963",
+      "bytes": 93692,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "07-remove-desktop.png",
+      "sha256": "5c9482dc04ea806f7f89b95b2bb7f049035ef883e5401548d6b5340946fbd8c7",
+      "bytes": 99363,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "07-restore-open-desktop.png",
+      "sha256": "1ffa3c61b8c096f3e3204b828f3d75e873a83fec41c58ca5f9bbb450df356c9c",
+      "bytes": 73012,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "07-restore-row-desktop.png",
+      "sha256": "f60c746eaeef5bb4180a70cb584a5cd200224db7a2fc50d60ea158bcaf492454",
+      "bytes": 83750,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "08-column-desktop.png",
+      "sha256": "f6f3adb6cfb0882c41cd352f79a0187f2af960136487e294f4056e8ab5144a7d",
+      "bytes": 91718,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "08-column-save-desktop.png",
+      "sha256": "69de2d09dde5c4555e0b1e99304ccb62e482833bf92cb7c7162235917ff37df3",
+      "bytes": 93441,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "09-class-desktop.png",
+      "sha256": "449709999bf0a8d9f704faa358c03dbe8af9e22808faf445030192a0bf8f21dc",
+      "bytes": 118689,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "09-class-save-desktop.png",
+      "sha256": "90058bb333aa74f222716337013d6bcc2978824a3db28a20c90cd894b40fba12",
+      "bytes": 161563,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "10-link-desktop.png",
+      "sha256": "381bc2247e6a67be7d51db774b6c840052834b619192ffd53f27631d90433c8c",
+      "bytes": 93471,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "10-link-select-desktop.png",
+      "sha256": "523b1788d68828320444d06c685cef1639b9253198505f25348d450376fc797f",
+      "bytes": 109658,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "10-association-desktop.png",
+      "sha256": "a30a08492d98a02687ee3faee33d8ee01df64364a5a2b077f1101ea8e25d1d23",
+      "bytes": 110641,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "10-association-save-desktop.png",
+      "sha256": "147b977517121fb2b4b4382a14bbc6a0a46829140b8c9729723d825518db6b06",
+      "bytes": 146826,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "09-class-remove-desktop.png",
+      "sha256": "9944e504b1d455d3fbbf256fe01b6d0b3759e0a9711fa2c7a7a4be64c61b59d4",
+      "bytes": 111486,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop"
+    },
+    {
+      "name": "05-edit-mobile.png",
+      "sha256": "ddb39d1b0b764143231db6cee4682f013a17ede1d069369e64cd667ff85e546b",
+      "bytes": 72762,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "05-save-edit-mobile.png",
+      "sha256": "afee19f4a784db421de053df08039f031eb0739c2e4b3e4ff18db9a3026e5453",
+      "bytes": 70368,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "06-note-mobile.png",
+      "sha256": "bf06c2a5ce562379ccbd74daa383be132611e3524e93587cc2313dc74e7cd8b2",
+      "bytes": 70909,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "06-note-save-mobile.png",
+      "sha256": "b8698cf581a860c70396a47ca174aa709deced6a71715d43af583af31e869040",
+      "bytes": 67208,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "07-remove-mobile.png",
+      "sha256": "9690cd6b81b8d71fe591b0d039a518f6359127a231aeb1abc826a9b88b80d359",
+      "bytes": 73631,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "07-restore-open-mobile.png",
+      "sha256": "3e9f2499e182675fe6cb06a858c2728cd6fb6ea1a56a7709ac2c5451d6ba5299",
+      "bytes": 71958,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "07-restore-row-mobile.png",
+      "sha256": "e025d3543ba4bd79f34d001fc2c42810e6bbbd3800a72e2c6526141d7ae888cb",
+      "bytes": 66773,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "08-column-mobile.png",
+      "sha256": "66d412e418967b15b81718c42456a7e94082b583ec8c319e06b05d9ba0ff99c2",
+      "bytes": 66798,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "08-column-save-mobile.png",
+      "sha256": "fe57869e5d5ae1e0faf87f3636aeaad2e56857d3dd7aabc6b057e0adabe4574b",
+      "bytes": 65048,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "09-class-mobile.png",
+      "sha256": "6b8fca148a5d86229ce4a4054e54f29abf1152bcb11b72b854eea7cb54618972",
+      "bytes": 64926,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "09-class-save-mobile.png",
+      "sha256": "ad95d1044df5c27380f1f769fb2312b5d05a5da22ee2b6da638aeb905aa99199",
+      "bytes": 96205,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "10-link-mobile.png",
+      "sha256": "94b718865657ab615f67b9c4e97aecbefcf3439304214c1f8eb5eb025f59b38a",
+      "bytes": 74136,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "10-link-select-mobile.png",
+      "sha256": "83ae598b7adca293fdd089f2bc22fb7519366b119fe417e967a15f8c9359c046",
+      "bytes": 79092,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "10-association-mobile.png",
+      "sha256": "b4705ddfa5fe9f8733ec055399e9ba3f3f70b6e4458ca6d764071b0ea0f185e1",
+      "bytes": 78730,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "10-association-save-mobile.png",
+      "sha256": "1b22b3e844e765b4409d1298d5243898301508be8a01364e12f67f0917e9f2ca",
+      "bytes": 77121,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
+    },
+    {
+      "name": "09-class-remove-mobile.png",
+      "sha256": "cc6c9d3e1d3b9bc8bcbea8102317bfb26513c969d1d42ef95fe1ad522b6b3721",
+      "bytes": 72710,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile"
     }
   ],
-  "visualReview": "All twenty selected actual red callouts individually viewed; prior six modal images excluded."
+  "visualReview": "All twenty selected actual red callouts individually viewed; prior six modal images excluded.",
+  "extra": {
+    "schema": "parts-extra-actual-dual-guide-v1",
+    "source": {
+      "index": "a3d6097a224f3a0ce56b49275fa068cd55d663c8e2660c0acdd9c33c0406af5b",
+      "app": "cf2d0f1dbb0fc5bb4a65d3ee31e7554c1efb0c18bf8b1ef9ae3393a9408d854a",
+      "model": "4cb355d59a65219388b3ce5c39409b8d8c55592ad04b4b6fd632607da21cefca"
+    },
+    "commit": "9d676db47453a337228225c7caf860ed6bfdaf82",
+    "syntheticOnly": true,
+    "physicalPhone": false,
+    "outwardRequests": 0,
+    "errors": 0,
+    "checks": [
+      {
+        "mode": "desktop",
+        "actualEdit": true,
+        "actualBatchNote": true,
+        "actualRemoveRestore": true,
+        "actualColumn": true,
+        "actualClassification": true,
+        "actualAssociation": true,
+        "originalTimeUnchanged": true,
+        "noDuplicate": true
+      },
+      {
+        "mode": "mobile",
+        "actualEdit": true,
+        "actualBatchNote": true,
+        "actualRemoveRestore": true,
+        "actualColumn": true,
+        "actualClassification": true,
+        "actualAssociation": true,
+        "originalTimeUnchanged": true,
+        "noDuplicate": true
+      }
+    ],
+    "captures": [
+      {
+        "name": "05-edit-desktop.png",
+        "sha256": "2c00954b67e0c1ae4cb532441aae6d94f231c39d75c4dbc4a57f22c72063b862",
+        "bytes": 102581,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "05-save-edit-desktop.png",
+        "sha256": "9790407b27710b5e06b1edf86edd204e425751f8167003b63780d40447cf7f9e",
+        "bytes": 96536,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "06-note-desktop.png",
+        "sha256": "d4477252afa884a1d64707b82e4d8f95ca779babe94ac05381cfe19b10595a48",
+        "bytes": 101974,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "06-note-save-desktop.png",
+        "sha256": "1e458dc33aaf79015f5b8b7f4e5857bc3a84daef74f349878d41e5dfd7ce1963",
+        "bytes": 93692,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "07-remove-desktop.png",
+        "sha256": "5c9482dc04ea806f7f89b95b2bb7f049035ef883e5401548d6b5340946fbd8c7",
+        "bytes": 99363,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "07-restore-open-desktop.png",
+        "sha256": "1ffa3c61b8c096f3e3204b828f3d75e873a83fec41c58ca5f9bbb450df356c9c",
+        "bytes": 73012,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "07-restore-row-desktop.png",
+        "sha256": "f60c746eaeef5bb4180a70cb584a5cd200224db7a2fc50d60ea158bcaf492454",
+        "bytes": 83750,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "08-column-desktop.png",
+        "sha256": "f6f3adb6cfb0882c41cd352f79a0187f2af960136487e294f4056e8ab5144a7d",
+        "bytes": 91718,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "08-column-save-desktop.png",
+        "sha256": "69de2d09dde5c4555e0b1e99304ccb62e482833bf92cb7c7162235917ff37df3",
+        "bytes": 93441,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "09-class-desktop.png",
+        "sha256": "449709999bf0a8d9f704faa358c03dbe8af9e22808faf445030192a0bf8f21dc",
+        "bytes": 118689,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "09-class-save-desktop.png",
+        "sha256": "90058bb333aa74f222716337013d6bcc2978824a3db28a20c90cd894b40fba12",
+        "bytes": 161563,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "10-link-desktop.png",
+        "sha256": "381bc2247e6a67be7d51db774b6c840052834b619192ffd53f27631d90433c8c",
+        "bytes": 93471,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "10-link-select-desktop.png",
+        "sha256": "523b1788d68828320444d06c685cef1639b9253198505f25348d450376fc797f",
+        "bytes": 109658,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "10-association-desktop.png",
+        "sha256": "a30a08492d98a02687ee3faee33d8ee01df64364a5a2b077f1101ea8e25d1d23",
+        "bytes": 110641,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "10-association-save-desktop.png",
+        "sha256": "147b977517121fb2b4b4382a14bbc6a0a46829140b8c9729723d825518db6b06",
+        "bytes": 146826,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "09-class-remove-desktop.png",
+        "sha256": "9944e504b1d455d3fbbf256fe01b6d0b3759e0a9711fa2c7a7a4be64c61b59d4",
+        "bytes": 111486,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "05-edit-mobile.png",
+        "sha256": "ddb39d1b0b764143231db6cee4682f013a17ede1d069369e64cd667ff85e546b",
+        "bytes": 72762,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "05-save-edit-mobile.png",
+        "sha256": "afee19f4a784db421de053df08039f031eb0739c2e4b3e4ff18db9a3026e5453",
+        "bytes": 70368,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "06-note-mobile.png",
+        "sha256": "bf06c2a5ce562379ccbd74daa383be132611e3524e93587cc2313dc74e7cd8b2",
+        "bytes": 70909,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "06-note-save-mobile.png",
+        "sha256": "b8698cf581a860c70396a47ca174aa709deced6a71715d43af583af31e869040",
+        "bytes": 67208,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "07-remove-mobile.png",
+        "sha256": "9690cd6b81b8d71fe591b0d039a518f6359127a231aeb1abc826a9b88b80d359",
+        "bytes": 73631,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "07-restore-open-mobile.png",
+        "sha256": "3e9f2499e182675fe6cb06a858c2728cd6fb6ea1a56a7709ac2c5451d6ba5299",
+        "bytes": 71958,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "07-restore-row-mobile.png",
+        "sha256": "e025d3543ba4bd79f34d001fc2c42810e6bbbd3800a72e2c6526141d7ae888cb",
+        "bytes": 66773,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "08-column-mobile.png",
+        "sha256": "66d412e418967b15b81718c42456a7e94082b583ec8c319e06b05d9ba0ff99c2",
+        "bytes": 66798,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "08-column-save-mobile.png",
+        "sha256": "fe57869e5d5ae1e0faf87f3636aeaad2e56857d3dd7aabc6b057e0adabe4574b",
+        "bytes": 65048,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "09-class-mobile.png",
+        "sha256": "6b8fca148a5d86229ce4a4054e54f29abf1152bcb11b72b854eea7cb54618972",
+        "bytes": 64926,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "09-class-save-mobile.png",
+        "sha256": "ad95d1044df5c27380f1f769fb2312b5d05a5da22ee2b6da638aeb905aa99199",
+        "bytes": 96205,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "10-link-mobile.png",
+        "sha256": "94b718865657ab615f67b9c4e97aecbefcf3439304214c1f8eb5eb025f59b38a",
+        "bytes": 74136,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "10-link-select-mobile.png",
+        "sha256": "83ae598b7adca293fdd089f2bc22fb7519366b119fe417e967a15f8c9359c046",
+        "bytes": 79092,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "10-association-mobile.png",
+        "sha256": "b4705ddfa5fe9f8733ec055399e9ba3f3f70b6e4458ca6d764071b0ea0f185e1",
+        "bytes": 78730,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "10-association-save-mobile.png",
+        "sha256": "1b22b3e844e765b4409d1298d5243898301508be8a01364e12f67f0917e9f2ca",
+        "bytes": 77121,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "09-class-remove-mobile.png",
+        "sha256": "cc6c9d3e1d3b9bc8bcbea8102317bfb26513c969d1d42ef95fe1ad522b6b3721",
+        "bytes": 72710,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile"
+      }
+    ],
+    "artifactId": 17974180090,
+    "artifactSHA": "89312a42722bc26b391a0fcb8bb65a2eb938d0caa8dc27f9c9522e84bd11c239"
+  }
 }
