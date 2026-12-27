@@ -39,6 +39,7 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .inline-draft .match{margin:0 0 2px}.inline-draft .matched-codes{flex-direction:column}.inline-draft details .form-grid{min-width:210px;grid-template-columns:1fr}
 .inline-draft td,.inline-draft th{vertical-align:top}.inline-draft .table-wrap{margin:0}.catalog-entry{display:flex;gap:8px;padding:7px;width:max-content;min-width:100%}.catalog-entry label{min-width:128px}
 #orders-pane>.tools label{min-width:0}
+@media(min-width:521px){#orders-pane>.tools label:first-child{min-width:195px}}
 #orders-pane>.tools input[type=date]{appearance:none;-webkit-appearance:none;display:block;min-width:0;max-width:100%;inline-size:100%}
 #orders-pane>.tools input[type=date]::-webkit-date-and-time-value{margin:0;min-width:0;text-align:left}
 .order-period .period-title{display:flex;align-items:center;gap:6px;min-height:36px;background:transparent;border:0;padding:3px 6px;border-radius:4px;width:100%;text-align:left}

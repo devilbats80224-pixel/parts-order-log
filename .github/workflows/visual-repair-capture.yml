@@ -1,0 +1,32 @@
+name: Actual parts guide visual correction
+on:
+  push:
+    branches: [docs/visual-correction-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual synthetic workflow and exact old/new search width
+        run: |
+          set -o pipefail
+          SOP_CAPTURE_DIR="$RUNNER_TEMP/parts-main-visual" node browser/illustrated-sop-capture.mjs
+          SOP_CAPTURE_VISUAL=1 SOP_CAPTURE_DIR="$RUNNER_TEMP/parts-extra-visual" node browser/extra-guide-capture.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parts-guide-visual-correction
+          path: |
+            ${{ runner.temp }}/parts-main-visual
+            ${{ runner.temp }}/parts-extra-visual
+          if-no-files-found: error
+          retention-days: 2
