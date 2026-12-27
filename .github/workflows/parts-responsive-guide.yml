@@ -1,0 +1,30 @@
+name: Actual parts mobile app and static guide responsive
+on:
+  push:
+    branches: [docs/parts-responsive-guide-capture]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci && npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Actual responsive orders received XLSX and illustrated guide
+        env:
+          SOP_CAPTURE_DIR: ${{ runner.temp }}/parts-responsive-guide
+        run: node browser/responsive-guide-audit.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parts-responsive-guide
+          path: ${{ runner.temp }}/parts-responsive-guide
+          if-no-files-found: error
+          retention-days: 2
+      - if: failure()
+        run: echo 'Expected actual synthetic order/arrival/Excel/guide at 320/375/390/430 WebKit and Chromium. First assertion identifies boundary.' >> "$GITHUB_STEP_SUMMARY"
