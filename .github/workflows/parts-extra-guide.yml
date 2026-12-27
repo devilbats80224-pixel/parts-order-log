@@ -19,7 +19,7 @@ jobs:
       - name: Actual synthetic edit, notes, restore, classification and association
         env:
           SOP_CAPTURE_DIR: ${{ runner.temp }}/parts-extra-guide
-        run: node browser/extra-guide-capture.mjs
+        run: node browser/extra-guide-viewport.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: parts-extra-guide
