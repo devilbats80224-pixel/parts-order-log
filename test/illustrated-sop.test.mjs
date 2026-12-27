@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
-import {guideContents,guideFiles,verifySupplementalReceipt} from '../scripts/illustrated-sop.mjs';import {app} from '../server.mjs';
-test('actual packaged synthetic guide is public static only, no versioned duplicate, exact PNG type and bytes',async()=>{
+import {guideContents,guideFiles,verifySupplementalReceipt,verifyCurrentGuideReceipt} from '../scripts/illustrated-sop.mjs';import {app} from '../server.mjs';
+test('actual packaged existing-template guide is public static only, no versioned duplicate, exact PNG type and bytes',async()=>{
  const src=new URL('../illustrated-sop/',import.meta.url),dist=new URL('../dist/',import.meta.url);
  const appFiles=new Map(await Promise.all(['index.html','app.mjs','model.mjs','style.css'].map(async p=>[p,await readFile(new URL('../public/'+p,import.meta.url))])));
- const files=await guideContents(src,appFiles);assert.equal(files.size,52);
- const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);assert.doesNotMatch(html,/<a[^>]+href="images\//);assert.equal((html.match(/data-mark=/g)||[]).length,6);
+ const files=await guideContents(src,appFiles);assert.equal(files.size,12);
+ const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);assert.doesNotMatch(html,/<a[^>]+href="images\//);assert.equal((html.match(/class="actual-red-frame /g)||[]).length,8);
  const receipt=JSON.parse(await readFile(new URL('capture.json',src),'utf8'));
- assert.equal(verifySupplementalReceipt(receipt),true);
+ assert.equal(verifySupplementalReceipt(receipt),true);const current=verifyCurrentGuideReceipt(receipt);assert.equal(current.captures.length,10);const bad=structuredClone(receipt);bad.currentGuide.captures[0].sha256="0".repeat(64);assert.throws(()=>verifyCurrentGuideReceipt(bad),/Current actual guide receipt mismatch/);
  const invalid=structuredClone(receipt);invalid.extra.checks[0].originalTimeUnchanged=false;assert.throws(()=>verifySupplementalReceipt(invalid),/supplemental synthetic guide receipt/);
  const duplicate=structuredClone(receipt);duplicate.extra.captures[1]=duplicate.extra.captures[0];assert.throws(()=>verifySupplementalReceipt(duplicate),/Supplemental screenshot receipt mismatch/);
 
