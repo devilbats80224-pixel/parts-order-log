@@ -1,0 +1,30 @@
+name: Actual clean parts first-use guide capture
+on:
+  push:
+    branches: [docs/public-template-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual blank first-use forms and owner-supplied part name
+        env:
+          PARTS_PUBLIC_TEMPLATE_DIR: ${{ runner.temp }}/parts-public-template
+        run: node browser/public-template-guide-capture.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parts-public-template
+          path: ${{ runner.temp }}/parts-public-template
+          if-no-files-found: error
+          retention-days: 2
+      - if: failure()
+        run: echo 'Expected genuine current clean first-use forms on both engines, owner-supplied Shield name with part IDs/price blank, no writes or real orders. First failed assertion above.' >> "$GITHUB_STEP_SUMMARY"
