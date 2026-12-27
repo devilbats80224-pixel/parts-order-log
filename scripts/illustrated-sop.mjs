@@ -14,6 +14,7 @@ export async function guideContents(source,appFiles){
  const rows=new Map(r.captures.map(q=>[q.name,q]));if(rows.size!==NAMES.length||r.captures.length!==NAMES.length)throw Error('Guide image receipt count mismatch');
  const files=new Map();for(const name of guideFiles){const b=await readFile(new URL(name.slice(4),source));if(name.endsWith('.png')){const q=rows.get(name.split('/').at(-1)),dim=name.endsWith('-mobile.png')?[390,664]:[1280,840];if(!q||q.bytes!==b.length||q.sha256!==H(b)||b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||b.readUInt32BE(16)!==dim[0]||b.readUInt32BE(20)!==dim[1]||JSON.stringify(q.dimensions)!==JSON.stringify(dim))throw Error('Guide screenshot mismatch: '+name);}files.set(name,b);}
  const html=files.get('sop/index.html').toString();if(!html.includes('data-guide-state="verified-synthetic-screenshots"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...NAMES].sort()))throw Error('Guide HTML image refs mismatch');
+ if((html.match(/class="focus /g)||[]).length!==10||(html.match(/<figcaption>手機操作：/g)||[]).length!==10||html.includes('iPhone 操作'))throw Error('Readable desktop crop and mobile heading required');
  return files;
 }
 export async function buildIllustratedGuide(source,output,appFiles){
