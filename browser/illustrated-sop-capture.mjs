@@ -14,11 +14,13 @@ for(const mobile of [false,true]){
  let outward=0;const errors=[];await context.route(/^https?:/,r=>{if(r.request().url().startsWith(origin+'/'))return r.continue();outward++;return r.abort();});
  const p=await context.newPage();p.on('pageerror',e=>errors.push(e.name));await p.goto(origin);
  async function shot(file,target,label){
+  if(!file.startsWith("04-"))return; // retain previously authenticated fourteen valid operation shots
   await target.scrollIntoViewIfNeeded();let b=await target.boundingBox();const v=p.viewportSize();assert.ok(b&&v);
   if(b.y<25||b.y+b.height>v.height-5){await target.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));b=await target.boundingBox();}
   assert.ok(b&&b.x>=0&&b.y>=0&&b.x+b.width<=v.width+2&&b.y+b.height<=v.height+2,'visible callout '+file);
-  await p.evaluate(({b,label})=>{const box=document.createElement('div');box.id='guide-callout';Object.assign(box.style,{position:'fixed',zIndex:'2147483647',pointerEvents:'none',boxSizing:'border-box',border:'3px solid #c92026',borderRadius:'6px',left:Math.max(0,b.x-2)+'px',top:Math.max(0,b.y-2)+'px',width:(b.width+4)+'px',height:(b.height+4)+'px'});const tag=document.createElement('span');Object.assign(tag.style,{position:'absolute',left:'0',top:b.y<28?'0px':'-22px',background:'#c92026',color:'#fff',font:'bold 12px sans-serif',padding:'2px 4px',whiteSpace:'nowrap'});tag.textContent=label;box.append(tag);document.body.append(box);},{b,label});
-  const name=file+'-'+mode+'.png',png=await p.screenshot({scale:'css',animations:'disabled'});await p.evaluate(()=>document.getElementById('guide-callout')?.remove());assert.ok(png.length>9000);await writeFile(join(out,name),png,{flag:'wx'});
+  await p.evaluate(({b,label})=>{const box=document.createElement('div');box.id='guide-callout';Object.assign(box.style,{position:'fixed',zIndex:'2147483647',pointerEvents:'none',boxSizing:'border-box',border:'3px solid #c92026',borderRadius:'6px',left:Math.max(0,b.x-2)+'px',top:Math.max(0,b.y-2)+'px',width:(b.width+4)+'px',height:(b.height+4)+'px'});const tag=document.createElement('span');Object.assign(tag.style,{position:'absolute',left:'0',top:b.y<28?'0px':'-22px',background:'#c92026',color:'#fff',font:'bold 12px sans-serif',padding:'2px 4px',whiteSpace:'nowrap'});tag.textContent=label;box.append(tag);const dialog=document.querySelector('dialog[open]');assertModal(dialog);(dialog||document.body).append(box);function assertModal(d){if(!d)throw Error('Actual Excel dialog not open');}},{b,label});
+  const prior=await target.evaluate(el=>{const x=[el.style.outline,el.style.outlineOffset];el.style.outline='3px solid #c92026';el.style.outlineOffset='1px';return x;});
+  const name=file+'-'+mode+'.png',png=await p.screenshot({scale:'css',animations:'disabled'});await p.evaluate(()=>document.getElementById('guide-callout')?.remove());await target.evaluate((el,x)=>{el.style.outline=x[0];el.style.outlineOffset=x[1];},prior);assert.ok(png.length>9000);await writeFile(join(out,name),png,{flag:'wx'});
   captures.push({name,sha256:H(png),bytes:png.length,dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)],mode});
  }
  await p.getByRole('button',{name:'料號庫',exact:true}).click();await p.locator('#part-search').fill('DEMO-T-101');await p.locator('#parts [data-part-id]').filter({hasText:'清潔墊（示範）'}).waitFor();
@@ -35,5 +37,5 @@ for(const mobile of [false,true]){
  assert.equal(outward,0);assert.deepEqual(errors,[]);
  }finally{await context?.close();await browser?.close();await new Promise(r=>server.close(r));}
 }
-await writeFile(join(out,'capture.json'),JSON.stringify({schema:'parts-guide-dual-synthetic-v1',source,commit:process.env.GITHUB_SHA,syntheticOnly:true,physicalPhone:false,outwardRequests:0,errors:0,captures},null,2)+'\n',{flag:'wx'});
+await writeFile(join(out,'capture.json'),JSON.stringify({schema:'parts-guide-dual-synthetic-v1',source,commit:process.env.GITHUB_SHA,syntheticOnly:true,physicalPhone:false,outwardRequests:0,errors:0,captureScope:'excel-dialog-correction',captures},null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({actualCaptured:captures.length,syntheticOnly:true,outwardRequests:0,errors:0}));
