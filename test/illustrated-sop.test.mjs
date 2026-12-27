@@ -5,6 +5,7 @@ test('actual packaged synthetic guide is public static only, no versioned duplic
  const src=new URL('../illustrated-sop/',import.meta.url),dist=new URL('../dist/',import.meta.url);
  const appFiles=new Map(await Promise.all(['index.html','app.mjs','model.mjs'].map(async p=>[p,await readFile(new URL('../public/'+p,import.meta.url))])));
  const files=await guideContents(src,appFiles);assert.equal(files.size,54);
+ const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);
  const receipt=JSON.parse(await readFile(new URL('capture.json',src),'utf8'));
  assert.equal(verifySupplementalReceipt(receipt),true);
  const invalid=structuredClone(receipt);invalid.extra.checks[0].originalTimeUnchanged=false;assert.throws(()=>verifySupplementalReceipt(invalid),/supplemental synthetic guide receipt/);
