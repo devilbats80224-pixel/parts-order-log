@@ -3,7 +3,9 @@ import {readFile,readdir,lstat,mkdir,writeFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 const CAPTURE_NAMES=Object.freeze(["01-library-desktop.png", "01-add-desktop.png", "02-new-desktop.png", "02-order-desktop.png", "02-save-desktop.png", "03-track-desktop.png", "03-received-desktop.png", "01-library-mobile.png", "01-add-mobile.png", "02-new-mobile.png", "02-order-mobile.png", "02-save-mobile.png", "03-track-mobile.png", "03-received-mobile.png", "04-import-desktop.png", "04-preview-desktop.png", "04-export-desktop.png", "04-import-mobile.png", "04-preview-mobile.png", "04-export-mobile.png",...["05-edit-desktop.png", "05-save-edit-desktop.png", "06-note-desktop.png", "06-note-save-desktop.png", "07-remove-desktop.png", "07-restore-open-desktop.png", "07-restore-row-desktop.png", "08-column-desktop.png", "08-column-save-desktop.png", "09-class-desktop.png", "09-class-save-desktop.png", "10-link-desktop.png", "10-link-select-desktop.png", "10-association-desktop.png", "10-association-save-desktop.png", "09-class-remove-desktop.png", "05-edit-mobile.png", "05-save-edit-mobile.png", "06-note-mobile.png", "06-note-save-mobile.png", "07-remove-mobile.png", "07-restore-open-mobile.png", "07-restore-row-mobile.png", "08-column-mobile.png", "08-column-save-mobile.png", "09-class-mobile.png", "09-class-save-mobile.png", "10-link-mobile.png", "10-link-select-mobile.png", "10-association-mobile.png", "10-association-save-mobile.png", "09-class-remove-mobile.png"]]);
 const NAMES=Object.freeze(["actual-catalog-result-desktop.png","actual-catalog-mobile.png","02-save-desktop.png","02-save-mobile.png","actual-order-full-desktop.png","actual-order-mobile.png","04-import-desktop.png","04-import-mobile.png","01-add-desktop.png","01-add-mobile.png"]);
-export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...NAMES.map(n=>'sop/images/'+n)]);
+const REAUDIT_NAMES=Object.freeze(["02-new-desktop.png","02-new-mobile.png","02-order-desktop.png","02-order-mobile.png","04-export-desktop.png","04-export-mobile.png","08-column-desktop.png","08-column-mobile.png","09-class-desktop.png","09-class-mobile.png"]);
+const ALL_NAMES=Object.freeze([...NAMES,...REAUDIT_NAMES]);
+export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...ALL_NAMES.map(n=>'sop/images/'+n)]);
 const H=b=>createHash('sha256').update(b).digest('hex');
 export function verifyVisualCorrectionReceipt(r){
  const v=r.visualCorrection;if(!v||H(JSON.stringify(v))!=='2b7351d7b03bf4afbb668ec20027ce7cc71041c568bbb63e258b47fdef64b14a')throw Error('Exact actual visual correction receipt mismatch');
@@ -18,10 +20,11 @@ export function verifySupplementalReceipt(r){
  return true;
 }
 export function verifyCurrentGuideReceipt(r){const c=r.currentGuide;if(!c||H(JSON.stringify(c))!=='38ce5b22830f89717aa4a71f5eb4a02e7cd9eb1839916fff4aa91034c94d01e7'||c.actualExistingReadOnly!==true||c.productionWrites!==false)throw Error("Current actual guide receipt mismatch");return c;}
+export function verifyIntentReauditReceipt(r){const c=r.intentReaudit;if(!c||H(JSON.stringify(c))!=='726f2636da635436a44f82bce75bb3a38c344dc464ed2e527e58a312713d8364'||c.original.receipt.noInventedPartNumberPriceOrOrder!==true||c.mobileCorrection.receipt.noInventedPartNumberPriceOrOrder!==true||JSON.stringify(c.original.receipt.source)!==JSON.stringify(c.mobileCorrection.receipt.source)||[...c.original.receipt.checks,...c.mobileCorrection.receipt.checks].some(q=>q.writes!==0||q.outward!==0||q.actualBlankPartNumber!==true||q.actualBlankPrice!==true||q.actualNoOrder!==true)||JSON.stringify(c.captures.map(q=>q.name).sort())!==JSON.stringify([...REAUDIT_NAMES].sort()))throw Error('Actual intent re-audit receipt mismatch');return c;}
 export async function guideContents(source,appFiles){
  const info=await lstat(source);if(info.isSymbolicLink()||!info.isDirectory())throw Error('Invalid guide source');
  async function walk(rel=''){const result=[];for(const n of await readdir(new URL(rel,source))){const p=rel+n,st=await lstat(new URL(p,source));if(st.isSymbolicLink())throw Error('Guide symlink denied');if(st.isDirectory())result.push(...await walk(p+'/'));else if(st.isFile())result.push(p);else throw Error('Guide file denied');}return result;}
- const expected=['index.html','style.css','capture.json',...NAMES.map(n=>'images/'+n)].sort();
+ const expected=['index.html','style.css','capture.json',...ALL_NAMES.map(n=>'images/'+n)].sort();
  if(JSON.stringify((await walk()).sort())!==JSON.stringify(expected))throw Error('Exact guide source assets missing');
  const r=JSON.parse(await readFile(new URL('capture.json',source),'utf8'));
  if(r.schema!=='parts-illustrated-synthetic-dual-v1'||r.syntheticOnly!==true||r.physicalPhone!==false||r.outwardRequests!==0||r.errors!==0||r.source.index!==H(appFiles.get('index.html'))||r.source.app!==H(appFiles.get('app.mjs'))||r.source.model!==H(appFiles.get('model.mjs')))throw Error('Guide source or capture identity mismatch');
@@ -29,9 +32,10 @@ export async function guideContents(source,appFiles){
  if(!appFiles.has('style.css')||r.visualCorrection.sourceCSS!==H(appFiles.get('style.css')))throw Error('Actual visual correction source CSS mismatch');
  const rows=new Map(r.captures.map(q=>[q.name,q]));if(rows.size!==CAPTURE_NAMES.length||r.captures.length!==CAPTURE_NAMES.length)throw Error('Guide image receipt count mismatch');
  const current=verifyCurrentGuideReceipt(r);if(current.source.index!==H(appFiles.get('index.html'))||current.source.app!==H(appFiles.get('app.mjs'))||current.source.model!==H(appFiles.get('model.mjs'))||current.source.css!==H(appFiles.get('style.css')))throw Error('Current guide source mismatch');const currentRows=new Map(current.captures.map(q=>[q.name,q]));if(currentRows.size!==NAMES.length)throw Error('Current guide image count mismatch');
+ const intent=verifyIntentReauditReceipt(r);for(const [key,name] of [['index','index.html'],['app','app.mjs'],['model','model.mjs'],['css','style.css']])if(intent.original.receipt.source[key]!==H(appFiles.get(name)))throw Error('Actual intent re-audit source mismatch');for(const q of intent.captures)currentRows.set(q.name,q);
  const files=new Map();for(const name of guideFiles){const b=await readFile(new URL(name.slice(4),source));if(name.endsWith('.png')){const q=currentRows.get(name.split('/').at(-1)),dim=q?.dimensions;if(!q||q.bytes!==b.length||q.sha256!==H(b)||b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||b.readUInt32BE(16)!==dim[0]||b.readUInt32BE(20)!==dim[1]||JSON.stringify(q.dimensions)!==JSON.stringify(dim))throw Error('Guide screenshot mismatch: '+name);}files.set(name,b);}
- const html=files.get('sop/index.html').toString();if(!html.includes('data-guide-state="verified-actual-existing-template"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...NAMES].sort()))throw Error('Guide HTML image refs mismatch');
- if((html.match(/class="operation-context/g)||[]).length!==10||(html.match(/<figcaption>手機操作：/g)||[]).length!==5||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==8)throw Error('Readable desktop crop and mobile heading required');
+ const html=files.get('sop/index.html').toString();if(!html.includes('data-guide-state="verified-actual-existing-template"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...ALL_NAMES].sort()))throw Error('Guide HTML image refs mismatch');
+ if((html.match(/class="operation-context/g)||[] ).length!==20||(html.match(/<figcaption>手機操作：/g)||[] ).length!==10||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==8)throw Error('Readable desktop crop and mobile heading required');
  return files;
 }
 export async function buildIllustratedGuide(source,output,appFiles){
@@ -40,7 +44,7 @@ export async function buildIllustratedGuide(source,output,appFiles){
  const ensure=async p=>{const st=await lstat(p);if(st.isSymbolicLink()||!st.isDirectory())throw Error('Guide destination path denied');};
  await ensure(root);const assets=new URL('images/',root);await mkdir(assets,{recursive:true});await ensure(assets);
  const existing=await readdir(root),images=await readdir(assets);
- if(existing.some(n=>!['index.html','style.css','images'].includes(n))||images.some(n=>!NAMES.includes(n)))throw Error('Unexpected guide output asset');
+ if(existing.some(n=>!['index.html','style.css','images'].includes(n))||images.some(n=>!ALL_NAMES.includes(n)))throw Error('Unexpected guide output asset');
  for(const [name,b] of files){const target=new URL(name,output),st=await lstat(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(st&&(st.isSymbolicLink()||!st.isFile()))throw Error('Guide output path denied');await writeFile(target,b);if(!(await readFile(target)).equals(b))throw Error('Guide package readback mismatch');}
  return files.size;
 }
