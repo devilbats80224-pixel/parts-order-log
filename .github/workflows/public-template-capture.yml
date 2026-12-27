@@ -1,0 +1,30 @@
+name: Actual parts intent control capture
+on:
+  push:
+    branches: [docs/parts-intent-reaudit]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual empty first-use controls and no mutations
+        env:
+          PARTS_PUBLIC_TEMPLATE_DIR: ${{ runner.temp }}/parts-public-template
+        run: node browser/public-template-guide-capture.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parts-public-template
+          path: ${{ runner.temp }}/parts-public-template
+          if-no-files-found: error
+          retention-days: 2
+      - if: failure()
+        run: echo 'Expected genuine current blank forms on both engines, no writes or fabricated data. First failed assertion above.' >> "$GITHUB_STEP_SUMMARY"
