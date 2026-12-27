@@ -1791,5 +1791,194 @@
         }
       }
     ]
+  },
+  "currentGuide": {
+    "schema": "parts-existing-visible-public-guide-v1",
+    "nativeOrigin": "https://parts-order-log.vercel.app/",
+    "nativeVersion": "eefc230b22",
+    "actualExistingReadOnly": true,
+    "productionWrites": false,
+    "neutralProducer": "f1d3c8f6ab4a69372e26b25fd7b1ae3b8ef2e378",
+    "neutralArtifactSHA": "4eecbb1f166f777009afb19c765ac3988c7ab6c972961a3d1063393d62ae6503",
+    "source": {
+      "index": "a3d6097a224f3a0ce56b49275fa068cd55d663c8e2660c0acdd9c33c0406af5b",
+      "app": "cf2d0f1dbb0fc5bb4a65d3ee31e7554c1efb0c18bf8b1ef9ae3393a9408d854a",
+      "model": "4cb355d59a65219388b3ce5c39409b8d8c55592ad04b4b6fd632607da21cefca",
+      "css": "68996652064cc7b0082660a7d5802b2743277c9340bff4ae2241c28ebf2cba4e"
+    },
+    "captures": [
+      {
+        "name": "actual-catalog-result-desktop.png",
+        "sha256": "190d72f731efc861e629025e16be158498202f322795eb04473b1b4086e62131",
+        "bytes": 280274,
+        "dimensions": [
+          2924,
+          1287
+        ],
+        "captureKind": "current-site-read-only",
+        "cssWidth": 1329,
+        "frames": [
+          [
+            340,
+            378,
+            1168,
+            94
+          ],
+          [
+            340,
+            986,
+            2214,
+            259
+          ]
+        ]
+      },
+      {
+        "name": "actual-catalog-mobile.png",
+        "sha256": "e74c83dff5d82b81fa0a6cedf3ee34fe5384c2162e7684e384459052750b553a",
+        "bytes": 312600,
+        "dimensions": [
+          1179,
+          2556
+        ],
+        "captureKind": "current-site-read-only",
+        "cssWidth": 393,
+        "frames": [
+          [
+            36,
+            1045,
+            1106,
+            126
+          ],
+          [
+            36,
+            2187,
+            1106,
+            314
+          ]
+        ]
+      },
+      {
+        "name": "02-save-desktop.png",
+        "sha256": "04b1034fbf221cb2b0c8007f51f181689e0d5f2d300c223a74ec5a89126ce45d",
+        "bytes": 117211,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "captureKind": "current-app-empty-form",
+        "cssWidth": 1280,
+        "frames": []
+      },
+      {
+        "name": "02-save-mobile.png",
+        "sha256": "bff65fb97aca549aaee6f51c8ab3ca2a5db719fe34dc8df2c0b790f68dc86ac7",
+        "bytes": 67815,
+        "dimensions": [
+          390,
+          664
+        ],
+        "captureKind": "current-app-empty-form",
+        "cssWidth": 390,
+        "frames": []
+      },
+      {
+        "name": "actual-order-full-desktop.png",
+        "sha256": "3e8a06fa0212cd3e0d11cda155dcb30ab325341e59def516d7b90eef71cf636d",
+        "bytes": 359113,
+        "dimensions": [
+          2630,
+          1742
+        ],
+        "captureKind": "current-site-read-only",
+        "cssWidth": 1315,
+        "frames": [
+          [
+            355,
+            927,
+            551,
+            92
+          ],
+          [
+            387,
+            1551,
+            2180,
+            189
+          ]
+        ]
+      },
+      {
+        "name": "actual-order-mobile.png",
+        "sha256": "26bdc99e5dde09ad4135c24a8ce746f771fc6d297a2dc20aaba309b3eb9ed3b9",
+        "bytes": 315227,
+        "dimensions": [
+          1179,
+          2556
+        ],
+        "captureKind": "current-site-read-only",
+        "cssWidth": 393,
+        "frames": [
+          [
+            36,
+            761,
+            1106,
+            126
+          ],
+          [
+            79,
+            1770,
+            1063,
+            775
+          ]
+        ]
+      },
+      {
+        "name": "04-import-desktop.png",
+        "sha256": "c6d2e454fc03153ef5bc66f34a5526194c0bdc6edc548a8ad7ae38b78d4a2db2",
+        "bytes": 80754,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "captureKind": "current-app-empty-form",
+        "cssWidth": 1280,
+        "frames": []
+      },
+      {
+        "name": "04-import-mobile.png",
+        "sha256": "e12f37ab21bd7276af422f4168a60b64b6bc7e7f63e9e37d5ff63ae223479c00",
+        "bytes": 73654,
+        "dimensions": [
+          390,
+          664
+        ],
+        "captureKind": "current-app-empty-form",
+        "cssWidth": 390,
+        "frames": []
+      },
+      {
+        "name": "01-add-desktop.png",
+        "sha256": "469917c7a5cd6b1a8c63e004d8023d2a8081efd3a1fd9fe0f6d71494d85a8798",
+        "bytes": 74860,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "captureKind": "current-app-empty-form",
+        "cssWidth": 1280,
+        "frames": []
+      },
+      {
+        "name": "01-add-mobile.png",
+        "sha256": "c8f5bd5a3acb8b6adad376c02a915bb032149a71d777717e8b5fe7b2bf24b439",
+        "bytes": 72082,
+        "dimensions": [
+          390,
+          664
+        ],
+        "captureKind": "current-app-empty-form",
+        "cssWidth": 390,
+        "frames": []
+      }
+    ]
   }
 }
