@@ -25,7 +25,8 @@ for(const [mode,engine] of [['desktop',chromium],['mobile',webkit]]){
    if(!wanted.has(name))return;
    await target.waitFor({state:'visible'});await target.scrollIntoViewIfNeeded();
    if(mobile&&name==='02-new')await p.evaluate(()=>window.scrollTo(0,0));
-   if(mobile&&name==='02-order')await target.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest'}));const r=await target.evaluate(e=>{
+   if(mobile&&['02-order','08-column'].includes(name))await target.evaluate(e=>e.scrollIntoView({block:'center',inline:'center'}));
+   if(mobile&&name==='08-column')await p.waitForTimeout(150);const r=await target.evaluate(e=>{
     const b=e.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2,hit=document.elementFromPoint(x,y);
     if(b.x<0||b.y<3||b.right>innerWidth+1||b.bottom>innerHeight-3||!(hit===e||e.contains(hit)))return null;
     const marker=document.createElement('div');marker.id='public-guide-frame';const d=document.querySelector('dialog[open]');Object.assign(marker.style,{position:'fixed',left:Math.max(0,b.x-2)+'px',top:Math.max(0,b.y-2)+'px',width:(b.width+4)+'px',height:(b.height+4)+'px',boxSizing:'border-box',border:'3px solid #c92026',borderRadius:'6px',zIndex:'2147483647',pointerEvents:'none'});(d||document.body).append(marker);
