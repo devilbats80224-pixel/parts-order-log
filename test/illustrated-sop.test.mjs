@@ -4,7 +4,7 @@ import {guideContents,guideFiles} from '../scripts/illustrated-sop.mjs';import {
 test('actual packaged synthetic guide is public static only, no versioned duplicate, exact PNG type and bytes',async()=>{
  const src=new URL('../illustrated-sop/',import.meta.url),dist=new URL('../dist/',import.meta.url);
  const appFiles=new Map(await Promise.all(['index.html','app.mjs','model.mjs'].map(async p=>[p,await readFile(new URL('../public/'+p,import.meta.url))])));
- const files=await guideContents(src,appFiles);assert.equal(files.size,22);
+ const files=await guideContents(src,appFiles);assert.equal(files.size,54);
  const changed=new Map(appFiles);changed.set('app.mjs',Buffer.from('changed'));await assert.rejects(guideContents(src,changed),/source or capture identity mismatch/);
  const server=app(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));
  try{const base='http://127.0.0.1:'+server.address().port;const version=JSON.parse(await readFile(new URL('_release.json',dist))).version;
