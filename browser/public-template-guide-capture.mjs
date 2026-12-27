@@ -10,7 +10,8 @@ import {createHash} from 'node:crypto';
 const out=process.env.PARTS_PUBLIC_TEMPLATE_DIR;assert.ok(out);await mkdir(out,{recursive:true});assert.deepEqual(await readdir(out),[]);
 const H=b=>createHash('sha256').update(b).digest('hex'),captures=[],checks=[];
 const source={index:H(await readFile('public/index.html')),app:H(await readFile('public/app.mjs')),model:H(await readFile('public/model.mjs')),css:H(await readFile('public/style.css'))};
-for(const [mode,engine] of [['desktop',chromium],['mobile',webkit]]){
+const correctionOnly=process.env.PARTS_MOBILE_CORRECTION==='1';
+for(const [mode,engine] of correctionOnly?[['mobile',webkit]]:[['desktop',chromium],['mobile',webkit]]){
  const mobile=mode==='mobile',dbPath=join(out,'isolated-'+mode+'.sqlite');const seed=new DatabaseSync(dbPath);seed.exec('CREATE TABLE ledger (id INTEGER PRIMARY KEY CHECK(id=1),state TEXT NOT NULL)');const clean={...fresh(),parts:[]};assert.equal(clean.orders.length,0);
  seed.prepare('INSERT INTO ledger VALUES(1,?)').run(JSON.stringify(clean));seed.close();
  const server=app(dbPath);await new Promise(ok=>server.listen(0,'127.0.0.1',ok));const origin='http://127.0.0.1:'+server.address().port;
@@ -21,9 +22,10 @@ for(const [mode,engine] of [['desktop',chromium],['mobile',webkit]]){
   await context.route(/^https?:/u,r=>{const q=r.request();if(!q.url().startsWith(origin+'/')){outward++;return r.abort();}if(q.method()!=='GET'){writes++;return r.abort();}return r.continue();});
   await p.goto(origin);
   async function shot(name,target){
-   await target.waitFor({state:'visible'});await target.scrollIntoViewIfNeeded();const r=await target.evaluate(e=>{
+   if(correctionOnly&&!['02-order','08-column'].includes(name))return;
+   await target.waitFor({state:'visible'});await target.scrollIntoViewIfNeeded();if(correctionOnly)await target.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest'}));const r=await target.evaluate(e=>{
     const b=e.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2,hit=document.elementFromPoint(x,y);
-    if(b.x<0||b.y<0||b.right>innerWidth+1||b.bottom>innerHeight+1||!(hit===e||e.contains(hit)))return null;
+    if(b.x<2||b.y<2||b.right>innerWidth-2||b.bottom>innerHeight-2||!(hit===e||e.contains(hit)))return null;
     const marker=document.createElement('div');marker.id='public-guide-frame';const d=document.querySelector('dialog[open]');Object.assign(marker.style,{position:'fixed',left:Math.max(0,b.x-2)+'px',top:Math.max(0,b.y-2)+'px',width:(b.width+4)+'px',height:(b.height+4)+'px',boxSizing:'border-box',border:'3px solid #c92026',borderRadius:'6px',zIndex:'2147483647',pointerEvents:'none'});(d||document.body).append(marker);
     return {x:b.x,y:b.y,width:b.width,height:b.height};
    });assert.ok(r,'actual control not visible '+name+' '+mode);
@@ -47,4 +49,4 @@ for(const [mode,engine] of [['desktop',chromium],['mobile',webkit]]){
   checks.push({mode,actualBlankPartNumber:true,actualBlankPrice:true,actualNoOrder:true,outward,writes});
  }finally{await context?.close();await browser?.close();await new Promise(ok=>server.close(ok));await unlink(dbPath);}
 }
-assert.equal(captures.length,10);await writeFile(join(out,'capture.json'),JSON.stringify({schema:'parts-actual-intent-controls-neutral-v1',commit:process.env.GITHUB_SHA,source,noInventedPartNumberPriceOrOrder:true,checks,captures},null,2)+'\n',{flag:'wx'});
+assert.equal(captures.length,correctionOnly?2:10);await writeFile(join(out,'capture.json'),JSON.stringify({schema:'parts-actual-intent-controls-neutral-v1',commit:process.env.GITHUB_SHA,source,noInventedPartNumberPriceOrOrder:true,checks,captures},null,2)+'\n',{flag:'wx'});

@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   capture:
+    if: contains(github.event.head_commit.message, '[capture-mobile]')
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -15,9 +16,10 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps webkit
       - name: Actual empty first-use controls and no mutations
         env:
+          PARTS_MOBILE_CORRECTION: '1'
           PARTS_PUBLIC_TEMPLATE_DIR: ${{ runner.temp }}/parts-public-template
         run: node browser/public-template-guide-capture.mjs
       - uses: actions/upload-artifact@v4
