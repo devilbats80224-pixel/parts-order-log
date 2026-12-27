@@ -20,13 +20,11 @@ jobs:
       - name: Actual synthetic workflow and exact old/new search width
         run: |
           set -o pipefail
-          SOP_CAPTURE_DIR="$RUNNER_TEMP/parts-main-visual" node browser/illustrated-sop-capture.mjs
-          SOP_CAPTURE_VISUAL=1 SOP_CAPTURE_DIR="$RUNNER_TEMP/parts-extra-visual" node browser/extra-guide-capture.mjs
+          PARTS_TRACK_ONLY=1 SOP_CAPTURE_DIR="$RUNNER_TEMP/parts-main-visual" node browser/illustrated-sop-capture.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: parts-guide-visual-correction
           path: |
             ${{ runner.temp }}/parts-main-visual
-            ${{ runner.temp }}/parts-extra-visual
           if-no-files-found: error
           retention-days: 2

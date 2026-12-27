@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 const out=process.env.SOP_CAPTURE_DIR;if(!out)throw Error('Specify hosted capture directory');await mkdir(out,{recursive:true});assert.deepEqual(await readdir(out),[]);
 const H=b=>createHash('sha256').update(b).digest('hex'),captures=[],source={index:H(await readFile('public/index.html')),app:H(await readFile('public/app.mjs')),model:H(await readFile('public/model.mjs'))};
-for(const mobile of [false,true]){
+for(const mobile of (process.env.PARTS_TRACK_ONLY==='1'?[false]:[false,true])){
  const mode=mobile?'mobile':'desktop',server=app(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  let browser,context;
  try{browser=await (mobile?webkit:chromium).launch();context=await browser.newContext({...mobile?devices['iPhone 13']:{viewport:{width:1280,height:840}},serviceWorkers:'block',acceptDownloads:true});
@@ -23,9 +23,10 @@ for(const mobile of [false,true]){
  console.log(JSON.stringify({mode,oldSearch,fixedSearch}));await p.getByLabel('搜尋訂單').fill('');
  async function shot(file,target,label,others=[]){
   const needed=mobile?new Set(['01-add','02-save','04-import','04-preview']):new Set(['02-save','03-track','03-received','04-import','04-preview']);
-  if(!needed.has(file))return;
+  if(!needed.has(file)||process.env.PARTS_TRACK_ONLY==='1'&&!['03-track','03-received'].includes(file))return;
+  if(!mobile&&['03-track','03-received'].includes(file)){const result=p.locator('#orders tbody tr').filter({hasText:'清潔墊（示範）'});await result.evaluate(e=>{const r=e.getBoundingClientRect();window.scrollBy(0,Math.max(0,r.bottom-innerHeight+70));});assert.equal(await result.evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom+12<=innerHeight;}),true,'actual result row must be vertically visible');}
   await target.scrollIntoViewIfNeeded();const v=p.viewportSize(),targets=[target,...others],bounds=[];
-  for(const t of targets){const b=await t.boundingBox();assert.ok(b&&v&&b.x>=-1&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1,'visible verified control '+file);const hit=await t.evaluate(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return h===e||e.contains(h);});assert.equal(hit,true,'unobscured control '+file);bounds.push(b);}
+  for(const t of targets){const b=await t.boundingBox();assert.ok(b&&v&&b.x>=-1&&b.y>=0&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1,'visible verified control '+file);const hit=await t.evaluate(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return h===e||e.contains(h);});assert.equal(hit,true,'unobscured control '+file);if(!mobile&&['03-track','03-received'].includes(file))assert.ok(b.y+b.height+12<=v.height,'target and border comfortably visible');bounds.push(b);}
   // Multi-action order figure uses the guide's numbered HTML annotation layer;
   // keep this actual underlying view clean. Single-action screenshots need only a frame.
   if(file!=='02-save')await target.evaluate(e=>{const r=e.getBoundingClientRect(),d=document.querySelector('dialog[open]'),box=document.createElement('div');box.id='guide-callout';Object.assign(box.style,{position:'fixed',zIndex:'2147483647',pointerEvents:'none',boxSizing:'border-box',border:'3px solid #c92026',borderRadius:'6px',left:Math.max(0,r.x-2)+'px',top:Math.max(0,r.y-2)+'px',width:(r.width+4)+'px',height:(r.height+4)+'px'});(d||document.body).append(box);});
