@@ -58,7 +58,7 @@ jobs:
           set -o pipefail
           audit_tmp="$(mktemp -d)"
           trap 'rm -rf -- "$audit_tmp"' EXIT
-          (SOP_CAPTURE_VISUAL=1 SOP_CAPTURE_DIR="$RUNNER_TEMP/parts-context-guide" node browser/responsive-guide-audit.mjs && SOP_CAPTURE_DIR="$audit_tmp/extra" node browser/extra-guide-capture.mjs) 2>&1 | tee /tmp/parts-responsive-guide.log || {
+          (SOP_CAPTURE_VISUAL=1 SOP_CAPTURE_DIR="$RUNNER_TEMP/parts-context-guide" node browser/responsive-guide-audit.mjs && SOP_CAPTURE_DIR="$audit_tmp/extra" node browser/extra-guide-capture.mjs && PARTS_TRACK_ONLY=1 SOP_CAPTURE_DIR="$audit_tmp/repaired" node browser/illustrated-sop-capture.mjs) 2>&1 | tee /tmp/parts-responsive-guide.log || {
             printf 'Expected actual order, arrival, Excel and readable guide at 320/375/390/430 Chromium/WebKit; first failure:\n' >> "$GITHUB_STEP_SUMMARY"
             head -60 /tmp/parts-responsive-guide.log >> "$GITHUB_STEP_SUMMARY"
             exit 1

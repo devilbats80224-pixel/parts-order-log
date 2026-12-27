@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto'
 import {guideContents,guideFiles,verifySupplementalReceipt} from '../scripts/illustrated-sop.mjs';import {app} from '../server.mjs';
 test('actual packaged synthetic guide is public static only, no versioned duplicate, exact PNG type and bytes',async()=>{
  const src=new URL('../illustrated-sop/',import.meta.url),dist=new URL('../dist/',import.meta.url);
- const appFiles=new Map(await Promise.all(['index.html','app.mjs','model.mjs'].map(async p=>[p,await readFile(new URL('../public/'+p,import.meta.url))])));
+ const appFiles=new Map(await Promise.all(['index.html','app.mjs','model.mjs','style.css'].map(async p=>[p,await readFile(new URL('../public/'+p,import.meta.url))])));
  const files=await guideContents(src,appFiles);assert.equal(files.size,52);
  const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);assert.doesNotMatch(html,/<a[^>]+href="images\//);assert.equal((html.match(/data-mark=/g)||[]).length,6);
  const receipt=JSON.parse(await readFile(new URL('capture.json',src),'utf8'));
@@ -11,6 +11,9 @@ test('actual packaged synthetic guide is public static only, no versioned duplic
  const invalid=structuredClone(receipt);invalid.extra.checks[0].originalTimeUnchanged=false;assert.throws(()=>verifySupplementalReceipt(invalid),/supplemental synthetic guide receipt/);
  const duplicate=structuredClone(receipt);duplicate.extra.captures[1]=duplicate.extra.captures[0];assert.throws(()=>verifySupplementalReceipt(duplicate),/Supplemental screenshot receipt mismatch/);
 
+ const wrongCorrection=structuredClone(receipt);wrongCorrection.visualCorrection.current[0].sha256='0'.repeat(64);assert.throws(()=>verifySupplementalReceipt(wrongCorrection),/visual correction receipt mismatch/);
+ const wrongCurrent=structuredClone(receipt);wrongCurrent.captures.find(q=>q.name===receipt.visualCorrection.current[0].name).bytes++;assert.throws(()=>verifySupplementalReceipt(wrongCurrent),/corrected screenshot receipt mismatch/);
+ const wrongCSS=new Map(appFiles);wrongCSS.set('style.css',Buffer.from('old'));await assert.rejects(guideContents(src,wrongCSS),/source CSS mismatch/);
  const changed=new Map(appFiles);changed.set('app.mjs',Buffer.from('changed'));await assert.rejects(guideContents(src,changed),/source or capture identity mismatch/);
  const server=app(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));
  try{const base='http://127.0.0.1:'+server.address().port;const version=JSON.parse(await readFile(new URL('_release.json',dist))).version;
