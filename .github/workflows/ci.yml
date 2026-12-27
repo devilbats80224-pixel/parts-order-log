@@ -6,37 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  illustrated-sop-capture:
-    name: Actual illustrated SOP desktop and iPhone WebKit capture
-    if: github.event_name == 'pull_request' && github.head_ref == 'docs/illustrated-operation-sop'
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Build isolated synthetic app and browsers
-        run: |
-          npm ci
-          npm run build
-          npx playwright install --with-deps chromium webkit
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-cjk
-      - name: Actual dual-device operation screenshots
-        env:
-          SOP_CAPTURE_DIR: ${{ runner.temp }}/parts-guide
-        run: node browser/illustrated-sop-capture.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: parts-order-illustrated-capture
-          path: ${{ runner.temp }}/parts-guide
-          if-no-files-found: error
-          retention-days: 2
-      - name: Report first failed screenshot stage
-        if: failure()
-        run: echo 'Expected isolated in-memory synthetic query, order save, arrival, Excel preview and download; see first failed action/assertion. No image claim on failure.' >> "$GITHUB_STEP_SUMMARY"
-
   regression:
     name: Regression
     runs-on: ubuntu-latest
