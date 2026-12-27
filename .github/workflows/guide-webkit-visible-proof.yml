@@ -1,0 +1,30 @@
+name: Actual narrow WebKit guide visible proof
+on:
+  push:
+    branches: [docs/webkit-guide-visible-proof]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps webkit
+      - name: Actual current WebKit viewport image decode and paint
+        env:
+          SOP_CAPTURE_DIR: /tmp/parts-webkit-current
+        run: node browser/guide-webkit-visible-proof.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parts-webkit-current
+          path: /tmp/parts-webkit-current
+          if-no-files-found: error
+          retention-days: 2
+      - if: failure()
+        run: echo 'Expected exact current guide images decode and visible 390 viewport screenshot; first failed step above.' >> "$GITHUB_STEP_SUMMARY"
