@@ -15,11 +15,12 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps webkit
+      - run: npx playwright install --with-deps chromium webkit
       - name: Actual current WebKit viewport image decode and paint
         env:
           SOP_CAPTURE_DIR: /tmp/parts-webkit-current
-        run: node browser/guide-webkit-visible-proof.mjs
+          SOP_CAPTURE_VISUAL: "1"
+        run: node browser/current-guide-pixel-diagnostic.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: parts-webkit-current
