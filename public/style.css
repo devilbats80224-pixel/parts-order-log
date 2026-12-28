@@ -116,3 +116,8 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .trash-actions{display:flex;flex-wrap:wrap;gap:8px}
 .trash-actions button{min-height:36px}
 .trash-audit{margin:0;padding-inline-start:24px;display:grid;gap:6px}
+
+.member-profile-form{display:grid;gap:10px;min-width:0}
+.member-profile-form .member-delete-permission{display:flex;align-items:center;gap:8px;white-space:normal}
+.member-delete-permission input{width:auto;flex:none}
+dialog[aria-label="成員管理"] .item-foot span,.shared-mast>.hint{min-width:0;overflow-wrap:anywhere}

@@ -26,6 +26,7 @@ const details=(o={})=>fields(detailInputs(o),o.custom??{});
 const arrived=(l,o,form=false)=>'<label class="check"><input type="checkbox" '+(form?'name="received"':'data-arrival="'+o.id+'"')+
  (o.received?' checked':'')+' aria-label="'+esc(l)+'">'+(form?' '+esc(l):'<span>'+(o.received?'是':'否')+'</span>')+'</label>';
 const owner=()=>['owner','local'].includes(document.documentElement.dataset.partsRole);
+const orderRemoveAllowed=()=>owner()||document.documentElement.dataset.partsRole==='member'&&document.documentElement.dataset.partsCanDeleteOrders==='true';
 const sharedRole=()=>document.documentElement.dataset.partsRole;
 const photoOwner=()=>sharedRole()==='owner';
 let photoIds=new Set(),photoEnabled=false,photoEpoch=0,photoVersion=0,photoBusy=false;
@@ -165,7 +166,7 @@ function table(rows,scope,{groups=[],filtering=false}={}){
    '<button type="button" class="primary" data-use="'+esc(row.id)+'">帶入訂單</button> '+
    '<button type="button" data-part-links="'+esc(row.id)+'">適用機台／模組</button>'+
    (paths.length?'<small class="catalog-linked-paths">'+esc(paths.map(path=>path.map(n=>n.label).join(' › ')).join('；'))+'</small>':' ')+(row.compatibilityNote?'<small class="catalog-linked-paths">共用備註：'+esc(row.compatibilityNote)+'</small>':''))+
-  (owner()?'<button type="button" class="grid-remove" data-remove-record="'+esc(row.id)+'" aria-label="移除 '+esc(row.name)+'">移除</button>':'')+'</td></tr>';};
+  ((scope==='orders'?orderRemoveAllowed():owner())?'<button type="button" class="grid-remove" data-remove-record="'+esc(row.id)+'" aria-label="移除 '+esc(row.name)+'">移除</button>':'')+'</td></tr>';};
  const grid=(rows,name)=>'<div class="table-wrap" role="region" aria-label="'+esc(name)+'（可水平捲動）" tabindex="0"><table aria-label="'+esc(name)+'"><thead><tr>'+
   header+'<th scope="col">操作</th></tr></thead><tbody>'+rows.map(row).join('')+
   (!rows.length?'<tr><td colspan="'+(columns.length+1)+'">沒有符合的資料。</td></tr>':'')+'</tbody></table></div>';
@@ -184,7 +185,7 @@ function table(rows,scope,{groups=[],filtering=false}={}){
    '<span aria-hidden="true">'+(folded?'▸':'▾')+'</span> <strong data-batch-reference>'+esc(orderName)+'</strong></button>'+
    (g.openedAt?'<time data-batch-opened data-opened-local="'+esc(opened)+'" datetime="'+esc(g.openedAt)+'" title="'+esc(opened)+'（台北）" aria-label="開單時間（台北）：'+esc(opened)+'">'+esc(opened)+'</time>':
     '<span data-batch-opened>時間未記錄</span>')+'<span class="order-line-count">'+g.rows.length+' 筆</span>'+
-   (owner()?'<button type="button" class="grid-remove" data-batch-remove="'+esc(g.id)+'" aria-label="'+esc(orderName)+'刪除整張訂單">刪除整單</button>':'')+'</div>'+
+   (orderRemoveAllowed()?'<button type="button" class="grid-remove" data-batch-remove="'+esc(g.id)+'" aria-label="'+esc(orderName)+'刪除整張訂單">刪除整單</button>':'')+'</div>'+
    ((g.note||owner())?'<div class="order-note-line">'+
     (g.note?'<p class="order-note" data-order-note title="'+esc(g.note)+'"><strong>備註：</strong>'+esc(g.note)+'</p>':'')+
     (owner()?'<button type="button" data-batch-note="'+esc(g.id)+'" aria-label="'+esc(orderName)+'編輯備註">'+(g.note?'編輯備註':'新增備註')+'</button>':'')+'</div>':'')+
@@ -437,15 +438,15 @@ function orderActor(){
 function orderTrashPanel(){
  if(!owner()||!state)return;
  const holder=$('orders-controls'),revision=state.revision,groups=removedOrderBatches(state),rows=removedOrderRows(state);
- const describe=r=>'刪除人：'+(r.actor?esc(r.actor)+'（自填）':'未記錄（舊資料）')+'；刪除時間：'+esc(formatOpenedAt(r.removedAt));
+ const describe=r=>'刪除人：'+(r.actor?esc(r.actor)+(r.actorKind==='invite-bound'?'（管理者綁定）':'（自填）'):'未記錄（舊資料）')+'；刪除時間：'+esc(formatOpenedAt(r.removedAt));
  const actions=(kind,id,title,disabled=false)=>'<div class="trash-actions"><button type="button" data-trash-restore="'+kind+'" data-trash-id="'+esc(id)+'" '+(disabled?'disabled':'')+'>'+esc(title)+'</button><button type="button" class="grid-remove" data-trash-purge="'+kind+'" data-trash-id="'+esc(id)+'">永久刪除</button></div>';
  const audit=(state.orderAudit??[]).slice().reverse(),labels={'row-remove':'移除單列','row-restore':'還原單列','row-purge':'永久刪除單列','batch-remove':'刪除整單','batch-restore':'還原整單','batch-purge':'永久刪除整單'};
  holder.hidden=false;
- holder.innerHTML='<section class="grid-controls order-trash-panel" aria-label="已刪除訂單"><h3>已刪除訂單</h3><p class="hint">只限管理者。還原會找回原單號，永久刪除後無法復原。操作人為自填姓名或工號，管理者權限由系統確認。</p>'+
+ holder.innerHTML='<section class="grid-controls order-trash-panel" aria-label="已刪除訂單"><h3>已刪除訂單</h3><p class="hint">只限管理者。還原會找回原單號，永久刪除後無法復原。個人成員的姓名或工號由管理者預先綁定；共用管理通行碼的操作人為自填，非個人身分驗證。</p>'+
  (groups.length||rows.length?'':'<p>沒有已刪除的訂單或單列。</p>')+
  groups.map(g=>'<article class="trash-card"><strong>'+esc(orderNumberLabel(g.number))+'（整張訂單・'+g.rows.length+' 筆）</strong><p>'+describe(g.rows[0])+'</p>'+actions('batch',g.removalId,'還原'+orderNumberLabel(g.number)+'（'+g.rows.length+' 筆）')+'</article>').join('')+
  rows.map(r=>'<article class="trash-card"><strong>'+esc(orderNumberLabel(r.number))+'・單列 '+esc(r.record.name)+'</strong><p>'+describe(r)+'</p>'+(r.pendingBatch?'<p class="hint">先還原整張訂單才可還原這筆先前獨立移除的單列。</p>':'')+actions('row',r.record.id,'還原列：'+r.record.name,r.pendingBatch)+'</article>').join('')+
- '<h3>操作紀錄（含已永久刪除）</h3>'+(audit.length?'<ul class="trash-audit">'+audit.map(e=>'<li>'+esc(formatOpenedAt(e.at))+'｜'+esc(orderNumberLabel(e.number))+'（'+esc(e.count)+' 筆）｜'+esc(labels[e.action]??e.action)+'｜'+esc(e.actor)+'（自填；'+(e.role==='owner'?'管理者':'本機')+'）</li>').join('')+'</ul>':'<p>尚無操作紀錄。</p>')+'<button type="button" data-grid-close>關閉</button></section>';
+ '<h3>操作紀錄（含已永久刪除）</h3>'+(audit.length?'<ul class="trash-audit">'+audit.map(e=>'<li>'+esc(formatOpenedAt(e.at))+'｜'+esc(orderNumberLabel(e.number))+'（'+esc(e.count)+' 筆）｜'+esc(labels[e.action]??e.action)+'｜'+esc(e.actor)+'（'+(e.actorKind==='invite-bound'?'管理者綁定':'自填')+'；'+(e.role==='owner'?'管理者':e.role==='member'?'成員':'本機')+'）</li>').join('')+'</ul>':'<p>尚無操作紀錄。</p>')+'<button type="button" data-grid-close>關閉</button></section>';
  for(const b of holder.querySelectorAll('[data-trash-restore],[data-trash-purge]'))b.onclick=()=>{
   if(busy||!owner())return;
   const purge=!!b.dataset.trashPurge,kind=b.dataset.trashPurge??b.dataset.trashRestore,id=b.dataset.trashId;
@@ -940,11 +941,11 @@ for(const scope of ['orders','parts']){
    return;
   }
   if(b.dataset.batchRemove){
-   if(!owner())return;
+   if(!orderRemoveAllowed())return;
    const group=numberedOrderBatches(state).find(g=>g.id===b.dataset.batchRemove);
-   if(!group||!window.confirm('刪除'+orderNumberLabel(group.number)+'（'+group.rows.length+' 筆）？會移除整張訂單，包括篩選未顯示的列；可在「已刪除訂單」找回。料號庫與其他訂單不受影響。'))return;
-   const actor=orderActor();if(!actor)return;
-   mutate({type:'batch-remove',batchId:group.id,baseRevision:state.revision,actor},()=>msg('已刪除整張訂單，可還原。'));return;
+   if(!group||!window.confirm('刪除'+orderNumberLabel(group.number)+'（'+group.rows.length+' 筆）？會移除整張訂單，包括篩選未顯示的列；'+(owner()?'可在「已刪除訂單」找回。':'可請管理者還原。')+'料號庫與其他訂單不受影響。'))return;
+   const actor=owner()?orderActor():null;if(owner()&&!actor)return;
+   mutate({type:'batch-remove',batchId:group.id,baseRevision:state.revision,...(actor?{actor}:{})},()=>msg(owner()?'已刪除整張訂單，可還原。':'已刪除整張訂單，可請管理者還原。'));return;
   }
   if(b.dataset.batchNote){editBatchNote(b,b.dataset.batchNote);return;}
   if(b.dataset.batchImport){openMaterial(b.dataset.batchImport);return;}
@@ -952,11 +953,11 @@ for(const scope of ['orders','parts']){
   if(b.dataset.batchAdd){begin(undefined,b.dataset.batchAdd);return;}
   if(b.dataset.partLinks){editPartLinks(b.dataset.partLinks);return;}
   if(b.dataset.use){begin(activeParts(state).find(x=>x.id===b.dataset.use));return;}
-  if(b.dataset.removeRecord&&owner()){
+  if(b.dataset.removeRecord&&(scope==='orders'?orderRemoveAllowed():owner())){
    const row=getRows(scope).find(x=>x.id===b.dataset.removeRecord);
-   if(!row||!window.confirm('移除這一列？可在「'+(scope==='orders'?'已刪除訂單':'還原')+'」找回，不會永久刪除。'))return;
-   const actor=scope==='orders'?orderActor():null;if(scope==='orders'&&!actor)return;
-   mutate({type:'row-remove',scope,id:row.id,version:row.version,baseRevision:state.revision,...(actor?{actor}:{})},()=>msg('已移除一列，可還原。'));
+   if(!row||!window.confirm('移除這一列？'+(scope==='orders'&&!owner()?'可請管理者還原。':'可在「'+(scope==='orders'?'已刪除訂單':'還原')+'」找回。')+'不會永久刪除。'))return;
+   const actor=scope==='orders'&&owner()?orderActor():null;if(scope==='orders'&&owner()&&!actor)return;
+   mutate({type:'row-remove',scope,id:row.id,version:row.version,baseRevision:state.revision,...(actor?{actor}:{})},()=>msg(scope==='orders'&&!owner()?'已移除一列，可請管理者還原。':'已移除一列，可還原。'));
   }
  };
 }
@@ -968,4 +969,5 @@ $('orders').onchange=e=>{
 $('order-status').onclick=e=>{const b=e.target.closest('[data-order-status]');if(!state||!b)return;selectedOrderStatus=b.dataset.orderStatus;render();};
 for(const k of ['search','order-from','order-to'])$(k).oninput=()=>{batchFold.clear();if(state)render();};
 $('part-search').oninput=()=>state&&render();
+document.addEventListener('parts-member-profile-changed',()=>refresh().catch(e=>msg(e.message,true)));
 sharingGate().then(allowed=>{if(allowed)return refresh();}).catch(e=>msg(e.message,true));
