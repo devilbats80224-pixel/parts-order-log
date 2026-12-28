@@ -5,7 +5,8 @@ const CAPTURE_NAMES=Object.freeze(["01-library-desktop.png", "01-add-desktop.png
 const NAMES=Object.freeze(["actual-catalog-result-desktop.png","actual-catalog-mobile.png","02-save-desktop.png","02-save-mobile.png","actual-order-full-desktop.png","actual-order-mobile.png","04-import-desktop.png","04-import-mobile.png","01-add-desktop.png","01-add-mobile.png"]);
 const REAUDIT_NAMES=Object.freeze(["02-new-desktop.png","02-new-mobile.png","02-order-desktop.png","02-order-mobile.png","04-export-desktop.png","04-export-mobile.png","08-column-desktop.png","08-column-mobile.png","09-class-desktop.png","09-class-mobile.png"]);
 const TRASH_NAMES=Object.freeze(['whole-order-desktop.png','whole-order-mobile.png','order-trash-visible-desktop.png','order-trash-visible-mobile.png','order-trash-purge-audit-desktop.png','order-trash-purge-audit-mobile.png']);
-const ALL_NAMES=Object.freeze([...NAMES,...REAUDIT_NAMES,...TRASH_NAMES]);
+const MEMBER_NAMES=Object.freeze(['member-invite-form-desktop.png','member-invite-form-mobile.png','member-bound-trash-desktop.png','member-bound-trash-mobile.png']);
+const ALL_NAMES=Object.freeze([...NAMES,...REAUDIT_NAMES,...TRASH_NAMES,...MEMBER_NAMES]);
 export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...ALL_NAMES.map(n=>'sop/images/'+n)]);
 const H=b=>createHash('sha256').update(b).digest('hex');
 export function verifyVisualCorrectionReceipt(r){
@@ -41,9 +42,17 @@ export function verifyOrderTrashGuideReceipt(r){
  }
  return q;
 }
-function trashFrameCSS(q,i,j){
+export function verifyMemberGuideReceipt(r){
+ const m=r.memberGuide;
+ if(!m||H(JSON.stringify(m))!=='c23f7d8ed12b292b4d1272a36cf0b9bab4a4a6b13051b6afb68f7e84c5bee467'||JSON.stringify(m.captures.map(q=>q.name))!==JSON.stringify(MEMBER_NAMES)||m.sourceCapture.productionWrites!==false||m.sourceCapture.syntheticOnly!==true||m.sourceCapture.actualPostgres!==true||m.sourceCapture.actualBoundIdentity!==true||m.sourceCapture.actualPermissionRevocation!==true||m.sourceCapture.captures.length!==6)throw Error('Exact isolated member guide receipt mismatch');
+ const originals=new Map(m.sourceCapture.captures.map(q=>[q.name,q]));
+ if(originals.size!==6||originals.get('member-invite-form-desktop.png')?.sha256!==m.dedupeDesktopPermissionExactSHA||originals.get('member-permission-desktop.png')?.sha256!==m.dedupeDesktopPermissionExactSHA)throw Error('Member desktop duplicate capture identity mismatch');
+ for(const q of m.captures){const v=originals.get(q.name),[w,h]=q.dimensions;if(!v||q.sha256!==v.sha256||q.bytes!==v.bytes||q.cssWidth!==v.cssWidth||JSON.stringify(q.dimensions)!==JSON.stringify(v.dimensions)||!q.frames.length||q.frames.some(([x,y,a,b])=>![x,y,a,b].every(Number.isFinite)||x<0||y<0||a<=0||b<=0||x+a>w||y+b>h))throw Error('Member guide actual pixel or annotation mismatch');}
+ return m;
+}
+function frameCSS(prefix,q,i,j){
  const [w,h]=q.dimensions,[x,y,a,b]=q.frames[j],pct=(v,d)=>(100*v/d).toFixed(8)+'%';
- return '.frame-trash-'+i+'-'+j+'{left:'+pct(x,w)+';top:'+pct(y,h)+';width:'+pct(a,w)+';height:'+pct(b,h)+'}';
+ return '.frame-'+prefix+'-'+i+'-'+j+'{left:'+pct(x,w)+';top:'+pct(y,h)+';width:'+pct(a,w)+';height:'+pct(b,h)+'}';
 }
 export async function guideContents(source,appFiles){
  const info=await lstat(source);if(info.isSymbolicLink()||!info.isDirectory())throw Error('Invalid guide source');
@@ -60,11 +69,13 @@ export async function guideContents(source,appFiles){
  const current=verifyCurrentGuideReceipt(r);const currentRows=new Map(current.captures.map(q=>[q.name,q]));if(currentRows.size!==NAMES.length)throw Error('Current guide image count mismatch');
  const intent=verifyIntentReauditReceipt(r);for(const q of intent.captures)currentRows.set(q.name,q);
  const trash=verifyOrderTrashGuideReceipt(r);for(const q of trash.captures)currentRows.set(q.name,q);
+ const member=verifyMemberGuideReceipt(r);for(const q of member.captures)currentRows.set(q.name,q);
  const files=new Map();for(const name of guideFiles){const b=await readFile(new URL(name.slice(4),source));if(name.endsWith('.png')){const q=currentRows.get(name.split('/').at(-1)),dim=q?.dimensions;if(!q||q.bytes!==b.length||q.sha256!==H(b)||b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||b.readUInt32BE(16)!==dim[0]||b.readUInt32BE(20)!==dim[1]||JSON.stringify(q.dimensions)!==JSON.stringify(dim))throw Error('Guide screenshot mismatch: '+name);}files.set(name,b);}
  const html=files.get('sop/index.html').toString();if(!html.includes('data-guide-state="verified-actual-existing-template"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...ALL_NAMES].sort()))throw Error('Guide HTML image refs mismatch');
- if((html.match(/class="operation-context/g)||[] ).length!==26||(html.match(/<figcaption>手機操作：/g)||[] ).length!==13||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==16)throw Error('Readable desktop crop and mobile heading required');
+ if((html.match(/class="operation-context/g)||[] ).length!==30||(html.match(/<figcaption>手機操作：/g)||[] ).length!==15||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==22)throw Error('Readable desktop crop and mobile heading required');
  const css=files.get('sop/style.css').toString();
- for(const [i,q] of trash.captures.entries())for(const j of q.frames.keys())if(!css.includes(trashFrameCSS(q,i,j)))throw Error('Order trash annotation geometry mismatch');
+ for(const [i,q] of trash.captures.entries())for(const j of q.frames.keys())if(!css.includes(frameCSS('trash',q,i,j)))throw Error('Order trash annotation geometry mismatch');
+ for(const [i,q] of member.captures.entries())for(const j of q.frames.keys())if(!css.includes(frameCSS('member',q,i,j)))throw Error('Member annotation geometry mismatch');
  return files;
 }
 export async function buildIllustratedGuide(source,output,appFiles){
