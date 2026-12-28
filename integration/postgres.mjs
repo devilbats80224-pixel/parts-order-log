@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir,readdir,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
 import pg from 'pg';
@@ -19,10 +20,30 @@ const admin=new pg.Pool({connectionString:fixture});
 let pool,server,browser;
 const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
 import {syntheticPartJpeg} from '../test-fixtures/part-photo.mjs';
+const guideCaptureDir=process.env.PARTS_MEMBER_GUIDE_CAPTURE_DIR,guideCaptures=[];
+const H=b=>createHash('sha256').update(b).digest('hex');
+async function captureMemberGuide(page,name,targets){
+ if(!guideCaptureDir)return;
+ await targets[0].scrollIntoViewIfNeeded();
+ await targets[0].evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest'}));
+ const viewport=page.viewportSize(),frames=[];
+ for(const locator of targets){
+  const b=await locator.boundingBox();assert.ok(b&&viewport&&b.x>=0&&b.y>=0&&b.x+b.width<=viewport.width+1&&b.y+b.height<=viewport.height+1,'Actual member guide control must be fully on screen '+name+' '+JSON.stringify(b));
+  assert.equal(await locator.evaluate(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit===e||e.contains(hit);}),true,'Actual member guide control must be unobscured '+name);
+  frames.push([b.x,b.y,b.width,b.height]);
+ }
+ assert.equal(await page.getByLabel('新邀請連結').isVisible(),false,'No invitation link in guide capture');
+ assert.equal(await page.locator('input[type=password]').count(),0,'No login secret control in guide capture');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ const png=await page.screenshot({scale:'css',animations:'disabled'}),file=name+'.png';
+ assert.ok(png.length>9000);await writeFile(join(guideCaptureDir,file),png,{flag:'wx'});
+ guideCaptures.push({name:file,sha256:H(png),bytes:png.length,dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)],cssWidth:viewport.width,frames});
+}
 const run=async()=>{
  assert.equal(config.outputDirectory,'dist');assert.equal(config.buildCommand,'npm run build');
  for(const path of [...siteFiles,'_release.json'])assert.ok((await readFile(new URL('../'+config.outputDirectory+'/'+path,import.meta.url))).byteLength);
  assert.deepEqual(config.rewrites,[...['access','state','enter','logout','invite','invites','invite-permission','revoke','part-photo'].map(name=>({source:'/api/'+name,destination:'/api/gateway?__r='+name})),{source:'/api/part-photo/:id',destination:'/api/gateway?__r=part-photo/:id'}]);
+ if(guideCaptureDir){await mkdir(guideCaptureDir,{recursive:true});assert.deepEqual(await readdir(guideCaptureDir),[]);}
  const boot=await admin.query("select current_database() AS db, to_regnamespace('parts_orders') AS app");
  assert.deepEqual(boot.rows,[{db:'parts_ci',app:null}]);
  await admin.query("CREATE ROLE parts_orders_runtime LOGIN PASSWORD 'ci-runtime-only'; CREATE ROLE fixture_anon NOLOGIN");
@@ -402,9 +423,29 @@ const run=async()=>{
  await p.getByRole('button',{name:'已刪除訂單',exact:true}).click();
  const trashCard=p.locator('.trash-card').filter({hasText:'測試同仁／TEST-BROWSER（管理者綁定）'});
  await trashCard.waitFor();assert.match(await trashCard.textContent(),/刪除人：測試同仁／TEST-BROWSER（管理者綁定）/);
+ let desktopGuideContext,desktopGuide;
+ if(guideCaptureDir){
+  await captureMemberGuide(p,'member-bound-trash-mobile',[trashCard]);
+  desktopGuideContext=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});desktopGuide=await desktopGuideContext.newPage();
+  await desktopGuide.goto(base);await desktopGuide.getByLabel('管理者通行碼').fill(own);await desktopGuide.getByRole('button',{name:'管理者進入'}).click();
+  await desktopGuide.getByRole('button',{name:'已刪除訂單',exact:true}).click();
+  const card=desktopGuide.locator('.trash-card').filter({hasText:'測試同仁／TEST-BROWSER（管理者綁定）'});await card.waitFor();
+  await captureMemberGuide(desktopGuide,'member-bound-trash-desktop',[card]);
+ }
+
  p.once('dialog',d=>d.accept('OWNER-TEST'));await trashCard.getByRole('button',{name:/還原第/}).click();
  await p.getByText('已還原。',{exact:true}).waitFor();await p.locator('#orders-controls [data-grid-close]').click();
  await p.getByRole('button',{name:'成員管理'}).click();await memberCard.getByRole('button',{name:'取消刪除權限'}).waitFor();
+ if(guideCaptureDir){
+  await captureMemberGuide(p,'member-invite-form-mobile',[p.locator('.member-profile-form')]);
+  await captureMemberGuide(p,'member-permission-mobile',[memberCard]);
+  await desktopGuide.reload();await desktopGuide.getByRole('button',{name:'成員管理'}).click();
+  const dCard=desktopGuide.locator('.item-foot').filter({hasText:'測試同仁／TEST-BROWSER'});await dCard.getByRole('button',{name:'取消刪除權限'}).waitFor();
+  await captureMemberGuide(desktopGuide,'member-invite-form-desktop',[desktopGuide.locator('.member-profile-form')]);
+  await captureMemberGuide(desktopGuide,'member-permission-desktop',[dCard]);
+  await desktopGuideContext.close();
+ }
+
  p.once('dialog',d=>d.accept());await memberCard.getByRole('button',{name:'取消刪除權限'}).click();await p.getByText('權限已更新。',{exact:true}).waitFor();
  await bp.reload();await bp.locator('#orders [data-order-id="'+order.id+'"]').waitFor();assert.equal(await bp.locator('[data-batch-remove]').count(),0);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -422,6 +463,14 @@ const run=async()=>{
  assert.equal(orderBatches(afterNote).find(g=>g.id===noteBatch.id).openedAt,noteBatch.openedAt);
  assert.equal((await req('state',noteAction,owner)).status,409);
  assert.deepEqual(afterNote.orders.filter(o=>!noteBatch.rows.some(r=>r.id===o.id)),beforeNote.orders.filter(o=>!noteBatch.rows.some(r=>r.id===o.id)));
+ if(guideCaptureDir){
+  assert.equal(guideCaptures.length,6);
+  const productCommit='ef5a2f89a03068bbedd1885718d97e75425d1698';
+  const release=JSON.parse(await readFile(new URL('../dist/_release.json',import.meta.url),'utf8')).version;
+  assert.equal(release,'0f1629481c604150294c07ed3257fda4bdf455a4dadc541e1acd9836ba70c67d');
+  await writeFile(join(guideCaptureDir,'capture.json'),JSON.stringify({schema:'parts-bound-member-hosted-capture-v1',productCommit,captureCommit:process.env.GITHUB_SHA,release,syntheticOnly:true,physicalPhone:false,productionWrites:false,actualPostgres:true,actualBoundIdentity:true,actualSoftDelete:true,actualPermissionRevocation:true,geometryBasis:'actual-browser-dom-control-rectangles',captures:guideCaptures},null,2)+'\n',{flag:'wx'});
+  console.log(JSON.stringify({actualMemberGuideCaptures:guideCaptures.length,syntheticOnly:true,productionWrites:false}));
+ }
  console.log('Private hosted flow passed: real Postgres RLS/select, no anonymous state, strict cookie, only owner invites, one-use concurrency, CAS, browser add/redeem/revoke with two identities.');
 };
 try{await run();}

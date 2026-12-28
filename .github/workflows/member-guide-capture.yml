@@ -1,0 +1,57 @@
+name: Isolated actual member guide capture
+on:
+  push:
+    branches:
+      - qa/parts-member-guide-capture-20261229
+permissions:
+  contents: read
+jobs:
+  actual-member-guide:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: parts_ci
+          POSTGRES_PASSWORD: fixture-admin-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d parts_ci"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify unchanged product source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = ef5a2f89a03068bbedd1885718d97e75425d1698
+          git diff --exit-code HEAD^ HEAD -- public hosted db vercel.json package.json package-lock.json illustrated-sop scripts
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Actual isolated member invite, permission, and bound trash capture
+        env:
+          PARTS_TEST_ADMIN_URL: postgresql://postgres:fixture-admin-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/parts_ci
+          PARTS_MEMBER_GUIDE_CAPTURE_DIR: ${{ runner.temp }}/parts-member-guide
+        run: |
+          set -o pipefail
+          node integration/postgres.mjs 2>&1 | tee /tmp/parts-member-guide.log || {
+            printf '### Failed: Actual isolated member guide capture\nExpected: real PG member authorization and desktop/mobile visible complete controls, no login secret or invite link.\nActual first failure:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -100 /tmp/parts-member-guide.log >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parts-member-guide
+          path: ${{ runner.temp }}/parts-member-guide
+          if-no-files-found: error
+          retention-days: 2
