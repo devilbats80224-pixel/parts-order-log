@@ -13,6 +13,16 @@ export function verifyVisualCorrectionReceipt(r){
  if(v.current.some(q=>JSON.stringify(current.get(q.name))!==JSON.stringify(q)))throw Error('Actual corrected screenshot receipt mismatch');
  return previous;
 }
+// The immutable historical receipt is separate from the live A/B CSS pair.
+// Compare the exact current CSS with only the desktop search fix removed;
+// unrelated later layout changes must be present in both current variants.
+export function liveSearchCorrection(css,historicalReceipt){
+ verifyVisualCorrectionReceipt(historicalReceipt);
+ const fix='@media(min-width:521px){#orders-pane>.tools label:first-child{min-width:195px}}\n';
+ if(typeof css!=='string'||css.split(fix).length!==2)throw Error('Expected exactly one current desktop search correction');
+ const oldCss=css.replace(fix,'');
+ return {oldCss,identity:{historicalSourceCSS:historicalReceipt.visualCorrection.sourceCSS,currentCSS:H(css),currentWithoutSearchFixCSS:H(oldCss)}};
+}
 export function verifySupplementalReceipt(r){
  const extra=r.extra,keys=['actualEdit','actualBatchNote','actualRemoveRestore','actualColumn','actualClassification','actualAssociation','originalTimeUnchanged','noDuplicate'];
  if(extra?.schema!=='parts-extra-actual-dual-guide-v1'||extra.syntheticOnly!==true||extra.physicalPhone!==false||extra.outwardRequests!==0||extra.errors!==0||JSON.stringify(extra.source)!==JSON.stringify(r.source)||extra.captures?.length!==32||extra.checks?.length!==2||new Set(extra.checks.map(q=>q.mode)).size!==2||!['desktop','mobile'].every(m=>extra.checks.some(q=>q.mode===m&&keys.every(k=>q[k]===true))))throw Error('Exact supplemental synthetic guide receipt missing');

@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {liveSearchCorrection} from '../scripts/illustrated-sop.mjs';
+const H=s=>createHash('sha256').update(s).digest('hex');
+test('historical guide receipt stays pinned while current A/B removes only the search rule',async()=>{
+ const receipt=JSON.parse(await readFile(new URL('../illustrated-sop/capture.json',import.meta.url),'utf8'));
+ const css=await readFile(new URL('../public/style.css',import.meta.url),'utf8');
+ const fix='@media(min-width:521px){#orders-pane>.tools label:first-child{min-width:195px}}\n';
+ const current=liveSearchCorrection(css,receipt);
+ assert.equal(current.identity.historicalSourceCSS,'68996652064cc7b0082660a7d5802b2743277c9340bff4ae2241c28ebf2cba4e');
+ assert.equal(current.identity.currentCSS,H(css));
+ assert.equal(current.identity.currentWithoutSearchFixCSS,H(current.oldCss));
+ assert.equal(current.oldCss,css.replace(fix,''));
+ const extra='.future-layout{gap:8px}\n';
+ const next=liveSearchCorrection(css+extra,receipt);
+ assert.equal(next.oldCss,current.oldCss+extra);
+ assert.equal(next.identity.historicalSourceCSS,current.identity.historicalSourceCSS);
+ assert.notEqual(next.identity.currentCSS,current.identity.currentCSS);
+ const wrong=structuredClone(receipt);wrong.visualCorrection.sourceCSS='0'.repeat(64);
+ assert.throws(()=>liveSearchCorrection(css,wrong),/Exact actual visual correction receipt mismatch/);
+ assert.throws(()=>liveSearchCorrection(css.replace(fix,''),receipt),/exactly one current desktop search correction/);
+ assert.throws(()=>liveSearchCorrection(css+fix,receipt),/exactly one current desktop search correction/);
+});
