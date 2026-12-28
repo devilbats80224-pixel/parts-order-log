@@ -59,7 +59,7 @@ test('opening time keeps the first batch instant, even after removal, append or 
  // Model a previously saved batch without the new timestamp field.
  delete first.batchOpenedAt; delete later.batchOpenedAt;
  first.createdAt='2026-12-22T17:04:58.000Z';later.createdAt='2026-12-23T03:12:13.000Z';
- save(s,{type:'row-remove',scope:'orders',id:first.id,version:first.version,baseRevision:s.revision});
+ save(s,{type:'row-remove',scope:'orders',id:first.id,version:first.version,baseRevision:s.revision,actor:'TEST-E001'});
  assert.equal(orderBatches(s)[0].openedAt,'2026-12-22T17:04:58.000Z');
  const {formatOpenedAt}=await import('../public/model.mjs');
  assert.equal(formatOpenedAt(orderBatches(s)[0].openedAt),'2026-12-23 01:04');

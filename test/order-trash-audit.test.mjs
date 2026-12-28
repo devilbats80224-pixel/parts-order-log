@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fresh,save,numberedOrderBatches,removedOrderBatches} from '../public/model.mjs';
+test('order trash retains independent rows, exact revision and minimal attributed purge audit',()=>{
+ const s=fresh(), actor='TEST-E001';
+ const act=a=>save(s,{...a,actor,baseRevision:s.revision},{auditRole:'owner'});
+ const create=()=>save(s,{type:'create',rows:[{partId:'sample-a',qty:1},{partId:'sample-a',qty:2}]});
+ create();const a=s.orders[0].batchId, old=s.orders[0];create();const b=s.orders[0].batchId;
+ const number=numberedOrderBatches(s).find(g=>g.id===a).number;
+ const catalog=structuredClone(s.parts),unrelated=structuredClone(s.orders.filter(o=>o.batchId===b));
+ const snapshot=structuredClone(s);
+ assert.throws(()=>save(s,{type:'row-remove',scope:'orders',id:old.id,version:old.version,baseRevision:s.revision}),/姓名或工號/);assert.deepEqual(s,snapshot);
+ act({type:'row-remove',scope:'orders',id:old.id,version:old.version});
+ act({type:'batch-remove',batchId:a});
+ const g=removedOrderBatches(s)[0],prior=structuredClone(s),archived=s.removedOrders.find(r=>r.record.id===old.id);
+ assert.equal(g.rows.length,1);assert.equal(g.number,number);assert.equal(g.rows[0].actor,actor);
+ assert.throws(()=>save(s,{type:'batch-purge',removalId:g.removalId,confirmNumber:number,confirmCount:1,actor,baseRevision:s.revision-1}),/另一個人/);assert.deepEqual(s,prior);
+ assert.throws(()=>act({type:'batch-purge',removalId:g.removalId,confirmNumber:number,confirmCount:2}),/確認/);assert.deepEqual(s,prior);
+ assert.throws(()=>act({type:'row-purge',scope:'orders',id:g.rows[0].record.id,version:g.rows[0].record.version,confirmNumber:number,confirmCount:1}),/整張/);
+ act({type:'batch-purge',removalId:g.removalId,confirmNumber:number,confirmCount:1});
+ assert.equal(s.removedOrders.length,1);assert.equal(s.removedOrders[0].record.id,old.id);assert.deepEqual(s.parts,catalog);assert.deepEqual(s.orders,unrelated);
+ act({type:'row-restore',scope:'orders',id:old.id,version:archived.record.version});
+ assert.equal(numberedOrderBatches(s).find(x=>x.id===a).number,number);
+ const row=s.orders.find(o=>o.id===old.id);act({type:'row-remove',scope:'orders',id:row.id,version:row.version});
+ act({type:'row-purge',scope:'orders',id:row.id,version:row.version+1,confirmNumber:number,confirmCount:1});
+ assert.equal(s.removedOrders.length,0);assert.equal(s.orderAudit.length,6);
+ assert.deepEqual(s.orderAudit.map(x=>x.action),['row-remove','batch-remove','batch-purge','row-restore','row-remove','row-purge']);
+ for(const e of s.orderAudit){assert.deepEqual(Object.keys(e).sort(),['action','actor','actorKind','at','count','number','role'].sort());assert.equal(e.actor,actor);assert.equal(e.role,'owner');assert.equal(e.actorKind,'self-reported');assert.equal(e.number,number);assert.equal(e.count,1);assert.ok(Number.isFinite(Date.parse(e.at)));}
+ create();assert.ok(numberedOrderBatches(s).at(-1).number>number);
+});

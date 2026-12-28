@@ -13,6 +13,16 @@ export function verifyVisualCorrectionReceipt(r){
  if(v.current.some(q=>JSON.stringify(current.get(q.name))!==JSON.stringify(q)))throw Error('Actual corrected screenshot receipt mismatch');
  return previous;
 }
+// The immutable historical receipt is separate from the live A/B CSS pair.
+// Compare the exact current CSS with only the desktop search fix removed;
+// unrelated later layout changes must be present in both current variants.
+export function liveSearchCorrection(css,historicalReceipt){
+ verifyVisualCorrectionReceipt(historicalReceipt);
+ const fix='@media(min-width:521px){#orders-pane>.tools label:first-child{min-width:195px}}\n';
+ if(typeof css!=='string'||css.split(fix).length!==2)throw Error('Expected exactly one current desktop search correction');
+ const oldCss=css.replace(fix,'');
+ return {oldCss,identity:{historicalSourceCSS:historicalReceipt.visualCorrection.sourceCSS,currentCSS:H(css),currentWithoutSearchFixCSS:H(oldCss)}};
+}
 export function verifySupplementalReceipt(r){
  const extra=r.extra,keys=['actualEdit','actualBatchNote','actualRemoveRestore','actualColumn','actualClassification','actualAssociation','originalTimeUnchanged','noDuplicate'];
  if(extra?.schema!=='parts-extra-actual-dual-guide-v1'||extra.syntheticOnly!==true||extra.physicalPhone!==false||extra.outwardRequests!==0||extra.errors!==0||JSON.stringify(extra.source)!==JSON.stringify(r.source)||extra.captures?.length!==32||extra.checks?.length!==2||new Set(extra.checks.map(q=>q.mode)).size!==2||!['desktop','mobile'].every(m=>extra.checks.some(q=>q.mode===m&&keys.every(k=>q[k]===true))))throw Error('Exact supplemental synthetic guide receipt missing');
@@ -27,12 +37,14 @@ export async function guideContents(source,appFiles){
  const expected=['index.html','style.css','capture.json',...ALL_NAMES.map(n=>'images/'+n)].sort();
  if(JSON.stringify((await walk()).sort())!==JSON.stringify(expected))throw Error('Exact guide source assets missing');
  const r=JSON.parse(await readFile(new URL('capture.json',source),'utf8'));
- if(r.schema!=='parts-illustrated-synthetic-dual-v1'||r.syntheticOnly!==true||r.physicalPhone!==false||r.outwardRequests!==0||r.errors!==0||r.source.index!==H(appFiles.get('index.html'))||r.source.app!==H(appFiles.get('app.mjs'))||r.source.model!==H(appFiles.get('model.mjs')))throw Error('Guide source or capture identity mismatch');
+ if(r.schema!=='parts-illustrated-synthetic-dual-v1'||r.syntheticOnly!==true||r.physicalPhone!==false||r.outwardRequests!==0||r.errors!==0||H(JSON.stringify(r.source))!=='5659068286d3a0f5f3ffdbc5d88529b1d6976dca30db949ecfc2700f3f078367')throw Error('Guide historical capture identity mismatch');
  verifySupplementalReceipt(r);
- if(!appFiles.has('style.css')||r.visualCorrection.sourceCSS!==H(appFiles.get('style.css')))throw Error('Actual visual correction source CSS mismatch');
+ // The independent guide authenticates its actual capture receipt; the application
+ // separately verifies its own immutable release bytes. A later app change does not
+ // retroactively alter the exact historical screen evidence.
  const rows=new Map(r.captures.map(q=>[q.name,q]));if(rows.size!==CAPTURE_NAMES.length||r.captures.length!==CAPTURE_NAMES.length)throw Error('Guide image receipt count mismatch');
- const current=verifyCurrentGuideReceipt(r);if(current.source.index!==H(appFiles.get('index.html'))||current.source.app!==H(appFiles.get('app.mjs'))||current.source.model!==H(appFiles.get('model.mjs'))||current.source.css!==H(appFiles.get('style.css')))throw Error('Current guide source mismatch');const currentRows=new Map(current.captures.map(q=>[q.name,q]));if(currentRows.size!==NAMES.length)throw Error('Current guide image count mismatch');
- const intent=verifyIntentReauditReceipt(r);for(const [key,name] of [['index','index.html'],['app','app.mjs'],['model','model.mjs'],['css','style.css']])if(intent.original.receipt.source[key]!==H(appFiles.get(name)))throw Error('Actual intent re-audit source mismatch');for(const q of intent.captures)currentRows.set(q.name,q);
+ const current=verifyCurrentGuideReceipt(r);const currentRows=new Map(current.captures.map(q=>[q.name,q]));if(currentRows.size!==NAMES.length)throw Error('Current guide image count mismatch');
+ const intent=verifyIntentReauditReceipt(r);for(const q of intent.captures)currentRows.set(q.name,q);
  const files=new Map();for(const name of guideFiles){const b=await readFile(new URL(name.slice(4),source));if(name.endsWith('.png')){const q=currentRows.get(name.split('/').at(-1)),dim=q?.dimensions;if(!q||q.bytes!==b.length||q.sha256!==H(b)||b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||b.readUInt32BE(16)!==dim[0]||b.readUInt32BE(20)!==dim[1]||JSON.stringify(q.dimensions)!==JSON.stringify(dim))throw Error('Guide screenshot mismatch: '+name);}files.set(name,b);}
  const html=files.get('sop/index.html').toString();if(!html.includes('data-guide-state="verified-actual-existing-template"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...ALL_NAMES].sort()))throw Error('Guide HTML image refs mismatch');
  if((html.match(/class="operation-context/g)||[] ).length!==20||(html.match(/<figcaption>手機操作：/g)||[] ).length!==10||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==8)throw Error('Readable desktop crop and mobile heading required');

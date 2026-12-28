@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium,webkit,devices} from 'playwright';
 import {app} from '../server.mjs';
 import {workbookFixture} from './material-fixture.mjs';
+import {liveSearchCorrection} from '../scripts/illustrated-sop.mjs';
 import {mkdir,readdir,writeFile,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -13,14 +14,14 @@ for(const mobile of (process.env.PARTS_TRACK_ONLY==='1'?[false]:[false,true])){
  try{browser=await (mobile?webkit:chromium).launch();context=await browser.newContext({...mobile?devices['iPhone 13']:{viewport:{width:1280,height:840}},serviceWorkers:'block',acceptDownloads:true});
  let outward=0;const errors=[];await context.route(/^https?:/,r=>{if(r.request().url().startsWith(origin+'/'))return r.continue();outward++;return r.abort();});
  const p=await context.newPage();p.on('pageerror',e=>errors.push(e.name));await p.goto(origin);
- const css=await readFile('public/style.css','utf8'),fix='@media(min-width:521px){#orders-pane>.tools label:first-child{min-width:195px}}\n';
- assert.equal(css.split(fix).length,2);const oldCss=css.replace(fix,'');assert.equal(H(oldCss),'05ccde80ef481e5e44c12f342a22f05378aeb12a260affd72d18d76cf8b5abdf');
+ const css=await readFile('public/style.css','utf8');
+ const {oldCss,identity}=liveSearchCorrection(css,JSON.parse(await readFile('illustrated-sop/capture.json','utf8')));
  const cssURL=u=>u.origin===origin&&u.pathname.endsWith('/style.css');
  const oldHandler=r=>r.fulfill({contentType:'text/css',body:oldCss});await context.route(cssURL,oldHandler);await p.reload();
  const searchMeasure=async()=>{const target=p.getByLabel('搜尋訂單');await target.fill('DEMO-T-101');return target.evaluate(e=>{const st=getComputedStyle(e),c=document.createElement('canvas').getContext('2d');c.font=st.font;const text=c.measureText(e.value).width,available=e.clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight)-22;return {width:e.clientWidth,text,available,fullPage:document.documentElement.scrollWidth<=innerWidth+1};});};
  const oldSearch=await searchMeasure();await context.unroute(cssURL,oldHandler);await p.reload();const fixedSearch=await searchMeasure();
  if(mobile)assert.deepEqual(fixedSearch,oldSearch,'mobile toolbar style must be unchanged');else{assert.ok(oldSearch.available<oldSearch.text,'old desktop search visually clips the example part number');assert.ok(fixedSearch.available>=fixedSearch.text&&fixedSearch.fullPage,'new desktop search must display entire part number without page overflow');}
- console.log(JSON.stringify({mode,oldSearch,fixedSearch}));await p.getByLabel('搜尋訂單').fill('');
+ console.log(JSON.stringify({mode,identity,oldSearch,fixedSearch}));await p.getByLabel('搜尋訂單').fill('');
  async function shot(file,target,label,others=[]){
   const needed=mobile?new Set(['01-add','02-save','04-import','04-preview']):new Set(['02-save','03-track','03-received','04-import','04-preview']);
   if(!needed.has(file)||process.env.PARTS_TRACK_ONLY==='1'&&!['03-track','03-received'].includes(file))return;

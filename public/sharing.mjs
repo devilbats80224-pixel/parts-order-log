@@ -111,7 +111,7 @@ export async function sharingGate(){
   if(who.role==='owner')invitePanel();
   const logout=button('登出');heading().append(logout);logout.onclick=()=>request('logout',{}).then(()=>location.reload()).catch(e=>banner(e.message));
   document.documentElement.dataset.partsRole=who.role;
-  for(const id of ['field-button','part-field-button','orders-restore','parts-restore'])document.getElementById(id).hidden=who.role!=='owner';
+  for(const id of ['field-button','part-field-button','orders-restore','orders-trash','parts-restore'])document.getElementById(id).hidden=who.role!=='owner';
   unGate();return true;
  }catch(e){banner(e.message);return false;}
 }

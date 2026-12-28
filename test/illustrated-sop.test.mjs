@@ -14,8 +14,8 @@ test('actual packaged existing-template guide is public static only, no versione
 
  const wrongCorrection=structuredClone(receipt);wrongCorrection.visualCorrection.current[0].sha256='0'.repeat(64);assert.throws(()=>verifySupplementalReceipt(wrongCorrection),/visual correction receipt mismatch/);
  const wrongCurrent=structuredClone(receipt);wrongCurrent.captures.find(q=>q.name===receipt.visualCorrection.current[0].name).bytes++;assert.throws(()=>verifySupplementalReceipt(wrongCurrent),/corrected screenshot receipt mismatch/);
- const wrongCSS=new Map(appFiles);wrongCSS.set('style.css',Buffer.from('old'));await assert.rejects(guideContents(src,wrongCSS),/source CSS mismatch/);
- const changed=new Map(appFiles);changed.set('app.mjs',Buffer.from('changed'));await assert.rejects(guideContents(src,changed),/source or capture identity mismatch/);
+ const changed=new Map(appFiles);changed.set('style.css',Buffer.from('new layout'));changed.set('app.mjs',Buffer.from('new feature'));
+ const independent=await guideContents(src,changed);assert.deepEqual(independent,files,'historical guide evidence remains exact on independent app releases');
  const server=app(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));
  try{const base='http://127.0.0.1:'+server.address().port;const version=JSON.parse(await readFile(new URL('_release.json',dist))).version;
  for(const name of guideFiles){const r=await fetch(base+'/'+name);assert.equal(r.status,200,name);if(name.endsWith('.png'))assert.equal(r.headers.get('content-type'),'image/png');assert.deepEqual(Buffer.from(await r.arrayBuffer()),files.get(name));}

@@ -68,7 +68,7 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 #part-links-form textarea{width:100%;min-height:66px}
 @media(max-width:550px){.catalog-filters>label{min-width:0;flex:1 1 100px}.catalog-filters select{width:100%;min-width:0}}
 
-.order-line{gap:6px}.order-line time{white-space:nowrap}
+.order-line{gap:6px;flex-wrap:wrap}.order-line time{white-space:nowrap}.order-line [data-batch-remove]{margin-inline-start:auto;color:#8a1c16;font-size:.8rem;border:1px solid #d6b6af;min-height:32px}
 .order-note-line{display:flex;align-items:center;gap:4px;min-width:0;padding-right:8px}.order-note-line .order-note{min-width:0;flex:1}.order-note-line button{flex:none;font-size:.8rem;min-height:32px;padding:3px 6px}.batch-note-editor textarea{max-width:100%}
 .order-note{margin:0;padding:0 8px 5px;font-size:.8rem;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 [data-batch-folded=true] .order-note{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -110,3 +110,9 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 #part-photo-manage{text-align:left}
 #part-photo-dialog:has(#part-photo-manage:not([hidden])) #part-photo-image{max-height:52dvh}
 #part-photo-dialog::backdrop{background:#0c2a23b5}
+.order-trash-panel{display:flex;flex-direction:column;align-items:stretch;gap:10px;overflow-wrap:anywhere}
+.order-trash-panel h3,.order-trash-panel p{margin:0}
+.trash-card{border:1px solid var(--line,#d5dce2);border-radius:8px;padding:10px;display:grid;gap:6px;min-width:0}
+.trash-actions{display:flex;flex-wrap:wrap;gap:8px}
+.trash-actions button{min-height:36px}
+.trash-audit{margin:0;padding-inline-start:24px;display:grid;gap:6px}
