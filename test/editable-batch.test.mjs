@@ -65,3 +65,31 @@ test('edits patch exactly desired fields; removal/hiding retains values and acti
  assert.equal(s.parts.find(x=>x.id==='sample-a').id,'sample-a');
  assert.equal(s.parts.find(x=>x.id==='sample-a').custom[pf.id],'供應資料');
 });
+
+test('whole order removal is atomic, keeps number and note, restores only that removal, and never alters catalog or other orders',async()=>{
+ const {numberedOrderBatches,orderGroupId,removedOrderBatches}=await import('../public/model.mjs');
+ const s=fresh();const a=place(s,[row('sample-a',1),row('sample-a',2),row('sample-a',3)]);
+ const b=place(s,[row('sample-b',1)]), beforeCatalog=structuredClone(s.parts);
+ const first=numberedOrderBatches(s).find(g=>g.id===a.batchId);
+ save(s,{type:'batch-note',batchId:a.batchId,baseRevision:s.revision,note:'本單備註'});
+ const priorRemoved=s.orders.find(o=>o.batchId===a.batchId);
+ save(s,{type:'row-remove',scope:'orders',id:priorRemoved.id,version:priorRemoved.version});
+ const group=numberedOrderBatches(s).find(g=>g.id===a.batchId),before=structuredClone(s);
+ assert.throws(()=>save(s,{type:'batch-remove',batchId:a.batchId,baseRevision:s.revision-1}),/另一個人/);
+ assert.deepEqual(s,before);
+ save(s,{type:'batch-remove',batchId:a.batchId,baseRevision:s.revision});
+ assert.equal(s.orders.some(o=>orderGroupId(o)===a.batchId),false);
+ assert.equal(s.orders.some(o=>orderGroupId(o)===b.batchId),true);
+ assert.deepEqual(s.parts,beforeCatalog);
+ const removed=removedOrderBatches(s);assert.equal(removed.length,1);assert.equal(removed[0].id,a.batchId);assert.equal(removed[0].number,first.number);assert.equal(removed[0].rows.length,2);
+ assert.throws(()=>save(s,{type:'row-restore',scope:'orders',id:removed[0].rows[0].record.id,version:removed[0].rows[0].record.version}),/整張/);
+ const afterRemove=structuredClone(s);
+ assert.throws(()=>save(s,{type:'batch-restore',removalId:removed[0].removalId,baseRevision:s.revision-1}),/另一個人/);
+ assert.deepEqual(s,afterRemove);
+ save(s,{type:'batch-restore',removalId:removed[0].removalId,baseRevision:s.revision});
+ const restored=numberedOrderBatches(s).find(g=>g.id===a.batchId);
+ assert.equal(restored.number,first.number);assert.equal(restored.note,'本單備註');
+ assert.deepEqual(restored.rows.map(o=>o.id),group.rows.map(o=>o.id));assert.equal(restored.totalCents,group.totalCents);
+ assert.deepEqual(s.parts,beforeCatalog);assert.equal(s.removedOrders.length,1);assert.equal(s.removedOrders[0].record.id,priorRemoved.id);
+ assert.equal(removedOrderBatches(s).length,0);
+});

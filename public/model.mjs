@@ -117,6 +117,18 @@ export function numberedOrderBatches(s){
  return all.map(g=>({...g,number:numbers.get(g.id)}));
 }
 export const orderNumberLabel=n=>'第 '+n+' 單';
+export function removedOrderBatches(s){
+ const groups=new Map(),numbers=orderNumbersFor(s);
+ for(const entry of s.removedOrders??[]){
+  if(typeof entry.batchRemovalId!=='string'||!entry.batchRemovalId)continue;
+  const key=orderGroupId(entry.record);
+  let group=groups.get(entry.batchRemovalId);
+  if(!group){group={removalId:entry.batchRemovalId,id:key,number:numbers.get(key),rows:[]};groups.set(entry.batchRemovalId,group);}
+  if(group.id!==key)throw Error('已移除訂單的資料不一致。');
+  group.rows.push(entry);
+ }
+ return [...groups.values()];
+}
 export function orderPeriods(groups){
  const years=new Map();
  for(const g of groups){
@@ -253,6 +265,7 @@ function trashRow(s,a){
  }else{
   const entry=trash.find(x=>x.record.id===a.id);
   if(!entry)throw Error('找不到要復原的那一列。');
+  if(isOrder&&trash.some(t=>t.batchRemovalId&&orderGroupId(t.record)===orderGroupId(entry.record)))throw Error('請先還原整張訂單。');
   if(items.some(o=>o.id===a.id))throw Error('相同記錄已經在清單上。');
   if(isOrder)checkVersion(a,entry.record);
   else stockValid(s,entry.record);
@@ -260,6 +273,31 @@ function trashRow(s,a){
   const rebuilt=[...items];rebuilt.splice(entry.index,0,restored);
   if(isOrder)setOrders(s,rebuilt);else s.parts=rebuilt;
   s[key]=trash.filter(x=>x.record.id!==a.id);
+ }
+}
+function trashBatch(s,a){
+ checkRev(s,a);
+ const trash=s.removedOrders??[],now=new Date().toISOString();
+ if(a.type==='batch-remove'){
+  checkKeys(a,['type','batchId','baseRevision']);
+  if(typeof a.batchId!=='string'||!a.batchId)throw Error('找不到這張訂單。');
+  const group=orderBatches(s).find(g=>g.id===a.batchId);
+  if(!group)throw Error('找不到這張訂單。');
+  const removalId=id(),chosen=new Set(group.rows.map(o=>o.id));
+  const entries=s.orders.flatMap((o,index)=>chosen.has(o.id)?[{record:{...o,version:o.version+1,updatedAt:now},index,removedAt:now,batchRemovalId:removalId}]:[]);
+  const next=s.orders.filter(o=>!chosen.has(o.id));
+  setOrders(s,next);s.removedOrders=[...trash,...entries];
+ }else{
+  checkKeys(a,['type','removalId','baseRevision']);
+  if(typeof a.removalId!=='string'||!a.removalId)throw Error('找不到要還原的訂單。');
+  const group=removedOrderBatches(s).find(g=>g.removalId===a.removalId);
+  if(!group)throw Error('找不到要還原的訂單。');
+  if(s.orders.some(o=>orderGroupId(o)===group.id||group.rows.some(x=>x.record.id===o.id)))throw Error('這張訂單已有現行紀錄，請重新載入核對。');
+  const rebuilt=[...s.orders];
+  for(const entry of [...group.rows].sort((a,b)=>a.index-b.index)){
+   rebuilt.splice(entry.index,0,{...entry.record,version:entry.record.version+1,updatedAt:now});
+  }
+  setOrders(s,rebuilt);s.removedOrders=trash.filter(x=>x.batchRemovalId!==a.removalId);
  }
 }
 function trashField(s,a){
@@ -733,7 +771,7 @@ function importCatalog(s,a){
 export function save(s,a){
  // Capture the current visible labels before a create/remove/restore can alter
  // the legacy projection. The existing ledger transaction persists them.
- const preserveNumbers=a.type==='create'||(a.scope==='orders'&&['row-remove','row-restore'].includes(a.type));
+ const preserveNumbers=['create','batch-remove','batch-restore'].includes(a.type)||(a.scope==='orders'&&['row-remove','row-restore'].includes(a.type));
  const priorNumbers=preserveNumbers?Object.fromEntries(orderNumbersFor(s)):null;
  if(a.type==='catalog-import'){
    importCatalog(s,a);
@@ -792,6 +830,8 @@ export function save(s,a){
    editCatalogRow(s,a);
  }else if(a.type==='row-remove'||a.type==='row-restore'){
    trashRow(s,a);
+ }else if(a.type==='batch-remove'||a.type==='batch-restore'){
+   trashBatch(s,a);
  }else if(a.type==='field-remove'||a.type==='field-restore'){
    trashField(s,a);
  }else if(a.type==='column-visibility'){

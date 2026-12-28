@@ -71,6 +71,8 @@ jobs:
           if-no-files-found: error
           retention-days: 2
       - name: Mobile browser order workflow
+        env:
+          PARTS_BATCH_CAPTURE_DIR: ${{ runner.temp }}/parts-whole-order-guide
         run: |
           set -o pipefail
           (node browser/catalog-workbook.mjs && node browser/release-freshness.mjs && node browser/calendar.mjs && node browser/catalog-machines.mjs && node browser/verify.mjs) 2>&1 | tee /tmp/parts-browser.log || {
@@ -79,6 +81,13 @@ jobs:
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
+      - name: Retain actual whole-order desktop and mobile guide evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: parts-whole-order-guide
+          path: ${{ runner.temp }}/parts-whole-order-guide
+          if-no-files-found: error
+          retention-days: 2
       - name: Optional private part photos on phone and desktop
         run: |
           set -o pipefail

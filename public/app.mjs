@@ -1,4 +1,4 @@
-import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogUnitCents,money,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineInput,catalogMachineEditPlan,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
+import {lookupOffers,layout,customFields,activeOrders,activeParts,orderBatches,numberedOrderBatches,removedOrderBatches,orderReference,orderNumberLabel,orderPeriods,formatOpenedAt,filterOrderBatches,catalogClasses,catalogPath,catalogUnitCents,money,catalogInClass,catalogModelLabels,catalogMachineLabels,catalogMachineInput,catalogMachineEditPlan,catalogMachineCandidates,newModelMachineCandidates,splitNewModelMachineNames,splitMachineNames,purchaseDefaultMachine,catalogPathsForPart,catalogBranchIds,catalogOffers,visibleLayout,hiddenColumns} from './model.mjs';
 import {sharingGate} from './sharing.mjs';
 import {mountReleaseClient} from './release-client.mjs';
 import {decodeSafePartPhoto} from './part-photo-input.mjs';
@@ -183,7 +183,8 @@ function table(rows,scope,{groups=[],filtering=false}={}){
    '<div class="order-line"><button type="button" data-batch-toggle="'+esc(g.id)+'" aria-label="'+(folded?'展開':'收合')+'" aria-expanded="'+(!folded)+'">'+
    '<span aria-hidden="true">'+(folded?'▸':'▾')+'</span> <strong data-batch-reference>'+esc(orderName)+'</strong></button>'+
    (g.openedAt?'<time data-batch-opened data-opened-local="'+esc(opened)+'" datetime="'+esc(g.openedAt)+'" title="'+esc(opened)+'（台北）" aria-label="開單時間（台北）：'+esc(opened)+'">'+esc(opened)+'</time>':
-    '<span data-batch-opened>時間未記錄</span>')+'<span class="order-line-count">'+g.rows.length+' 筆</span></div>'+
+    '<span data-batch-opened>時間未記錄</span>')+'<span class="order-line-count">'+g.rows.length+' 筆</span>'+
+   (owner()?'<button type="button" class="grid-remove" data-batch-remove="'+esc(g.id)+'" aria-label="'+esc(orderName)+'刪除整張訂單">刪除整單</button>':'')+'</div>'+
    ((g.note||owner())?'<div class="order-note-line">'+
     (g.note?'<p class="order-note" data-order-note title="'+esc(g.note)+'"><strong>備註：</strong>'+esc(g.note)+'</p>':'')+
     (owner()?'<button type="button" data-batch-note="'+esc(g.id)+'" aria-label="'+esc(orderName)+'編輯備註">'+(g.note?'編輯備註':'新增備註')+'</button>':'')+'</div>':'')+
@@ -445,17 +446,21 @@ function gridOptions(scope,kind,id){
     ()=>{closePanel();msg(custom?'已移除欄位；可還原。':'已隱藏欄位；資料不受影響。');});
   };
  }else{
-  const records=(scope==='orders'?state.removedOrders:state.removedParts)??[];
+  const trash=(scope==='orders'?state.removedOrders:state.removedParts)??[];
+  const batches=scope==='orders'?removedOrderBatches(state):[];
+  const pending=new Set(batches.map(g=>g.id));
+  const records=trash.filter(r=>scope!=='orders'||!r.batchRemovalId&&!pending.has(r.record.batchId??r.record.id));
   const fields=state.removedFields?.[scope]??[],hidden=hiddenColumns(state,scope);
   const restore=(kind,id,title)=>'<button type="button" data-grid-restore="'+kind+'" data-grid-id="'+esc(id)+'">'+esc(title)+'</button>';
-  holder.innerHTML='<div class="grid-controls restore-controls" aria-label="還原列與欄位"><span>還原列與欄位</span>'+
-   (records.length||fields.length||hidden.length?'':'<span class="hint">沒有可還原的項目。</span>')+
+  holder.innerHTML='<div class="grid-controls restore-controls" aria-label="還原資料"><span>還原資料</span>'+
+   (batches.length||records.length||fields.length||hidden.length?'':'<span class="hint">沒有可還原的項目。</span>')+
+   batches.map(g=>restore('batch',g.removalId,'還原'+orderNumberLabel(g.number)+'（'+g.rows.length+' 筆）')).join('')+
    records.map(r=>restore('row',r.record.id,'還原列：'+r.record.name)).join('')+
    fields.map(r=>restore('field',r.field.id,'還原欄位：'+(r.column?.label??r.field.label))).join('')+
    hidden.map(id=>restore('hidden',id,'顯示欄位：'+(all.find(x=>x.id===id)?.label??id))).join('')+'<button type="button" data-grid-close>關閉</button></div>';
   holder.querySelectorAll('[data-grid-restore]').forEach(b=>b.onclick=()=>{
    const id=b.dataset.gridId,baseRevision=state.revision,kind=b.dataset.gridRestore;
-   const action=kind==='row'?{type:'row-restore',scope,id,baseRevision,version:records.find(x=>x.record.id===id)?.record.version}:
+   const action=kind==='batch'?{type:'batch-restore',removalId:id,baseRevision}:kind==='row'?{type:'row-restore',scope,id,baseRevision,version:records.find(x=>x.record.id===id)?.record.version}:
    kind==='field'?{type:'field-restore',scope,id,baseRevision}:{type:'column-visibility',scope,id,baseRevision,hidden:false};
    mutate(action,()=>{gridOptions(scope,'restore');msg('已還原。');});
   });
@@ -899,6 +904,12 @@ for(const scope of ['orders','parts']){
    (hasOrderFilters()?searchBatchFold:batchFold).set(id,b.getAttribute('aria-expanded')==='true');render();
    [...$('orders').querySelectorAll('[data-batch-toggle]')].find(x=>x.dataset.batchToggle===id)?.focus({preventScroll:true});
    return;
+  }
+  if(b.dataset.batchRemove){
+   if(!owner())return;
+   const group=numberedOrderBatches(state).find(g=>g.id===b.dataset.batchRemove);
+   if(!group||!window.confirm('刪除'+orderNumberLabel(group.number)+'（'+group.rows.length+' 筆）？會移除整張訂單，包括篩選未顯示的列；可在「還原」找回。料號庫與其他訂單不受影響。'))return;
+   mutate({type:'batch-remove',batchId:group.id,baseRevision:state.revision},()=>msg('已刪除整張訂單，可還原。'));return;
   }
   if(b.dataset.batchNote){editBatchNote(b,b.dataset.batchNote);return;}
   if(b.dataset.batchImport){openMaterial(b.dataset.batchImport);return;}
