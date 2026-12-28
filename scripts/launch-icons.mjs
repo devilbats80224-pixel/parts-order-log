@@ -1,0 +1,5 @@
+import {createHash} from "node:crypto";
+export const launchAssetHashes=Object.freeze({"icon-180.png": "bc9732d31061bcee8aca092da2f33a1db55697ed5c36993d59d567e4846ed781", "icon-192.png": "e7a20e25fe23ee75cd67d6fcebe3541c64a4468b38fb154deb5514b2ee8e75b5", "icon-512.png": "1fdda89c4e19d93dbbcbca1d51c5a06fdbd79171ace98b24ecb251282f777d06", "manifest.webmanifest": "e44131ee3f431df51ce6bf81315db2e482f84a2590295c9ac76bee451ed415ff"});
+export const launchFiles=Object.freeze(Object.keys(launchAssetHashes));
+export const launchHead="<meta name=\"apple-mobile-web-app-title\" content=\"料件訂單\"><link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/icon-180.png\"><link rel=\"icon\" type=\"image/png\" sizes=\"192x192\" href=\"/icon-192.png\"><link rel=\"manifest\" href=\"/manifest.webmanifest\">";
+export function verifyLaunchAssets(files){for(const [name,sha] of Object.entries(launchAssetHashes)){const b=files.get(name);if(!Buffer.isBuffer(b)||createHash("sha256").update(b).digest("hex")!==sha)throw Error("Launch asset mismatch "+name);}}
