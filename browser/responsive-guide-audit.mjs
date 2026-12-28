@@ -19,6 +19,34 @@ function screenshotPixels(png){
  for(let y=0;y<h;y++){const off=y*stride,src=y*(stride+1),f=raw[src];assert.ok(f<=4);for(let x=0;x<stride;x++){const a=x>=bpp?data[off+x-bpp]:0,b=y?data[off+x-stride]:0,c=y&&x>=bpp?data[off+x-stride-bpp]:0;data[off+x]=(raw[src+1+x]+(f===1?a:f===2?b:f===3?Math.floor((a+b)/2):f===4?paeth(a,b,c):0))&255;}}
  return {w,h,rgb:(x,y)=>Array.from(data.subarray((y*w+x)*bpp,(y*w+x)*bpp+3))};
 }
+// For device-pixel source PNGs, Canvas and the browser image compositor
+// use different downsampling. Render an independent exact-source <img>
+// at the very same layout geometry; compare its compositor pixels with
+// the BEFORE screenshot of the ordinary guide. The reference is removed
+// immediately and is never the retained guide screenshot.
+async function sameCompositorReference(p,img,witness){
+ const referenceBounds=await img.evaluate(async i=>{
+  const clone=i.cloneNode(false);clone.id='guide-exact-source-reference';
+  Object.assign(clone.style,{position:'absolute',left:'0',top:'0',width:'100%',height:'auto',zIndex:'2147483647',pointerEvents:'none'});
+  i.parentElement.append(clone);await clone.decode();
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  const b=clone.getBoundingClientRect();return [b.x,b.y,b.width,b.height];
+ });
+ let reference;
+ try{
+  assert.ok(referenceBounds.every((v,j)=>Math.abs(v-witness.bounds[j])<=.05),'Independent exact-source display geometry changed');
+  reference=screenshotPixels(await p.screenshot({scale:'css',animations:'disabled'}));
+ }finally{await p.evaluate(()=>document.getElementById('guide-exact-source-reference')?.remove());}
+ assert.deepEqual([reference.w,reference.h],[witness.w,witness.h]);
+ const [left,top,width,height]=witness.bounds,size=12,tiles=[];
+ for(let y=Math.max(8,Math.ceil(top+8));y+size<=Math.min(reference.h-8,top+height-8);y+=size)for(let x=Math.max(8,Math.ceil(left+8));x+size<=Math.min(reference.w-8,left+width-8);x+=size){
+  if(witness.frames.some(([l,t,r,b])=>((x<=l+5&&x+size>=l-5||x<=r+5&&x+size>=r-5)&&y<=b+5&&y+size>=t-5)||((y<=t+5&&y+size>=t-5||y<=b+5&&y+size>=b-5)&&x<=r+5&&x+size>=l-5)))continue;
+  let ink=0,min=255,max=0;const rgb=[];
+  for(let yy=y;yy<y+size;yy++)for(let xx=x;xx<x+size;xx++){const v=reference.rgb(xx,yy);rgb.push(...v);if(v.some((c,j)=>Math.abs(c-witness.blank[j])>=24))ink++;const avg=(v[0]+v[1]+v[2])/3;min=Math.min(min,avg);max=Math.max(max,avg);}
+  if(ink>=30&&max-min>=35)tiles.push({x,y,width:size,height:size,rgb});
+ }
+ return tiles.length<=64?tiles:Array.from({length:64},(_,n)=>tiles[Math.floor(n*tiles.length/64)]);
+}
 async function actualViewportImage(p,img){
  const witness=await img.evaluate(async i=>{
   await i.decode();const start=i.getBoundingClientRect();scrollTo(0,scrollY+start.top-48);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const b=i.getBoundingClientRect(),w=innerWidth,h=innerHeight,c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.drawImage(i,b.x,b.y,b.width,b.height);const d=ctx.getImageData(0,0,w,h).data;const blank=getComputedStyle(i).backgroundColor.match(/\d+/g)?.map(Number);if(!blank||blank.length!==3)throw Error('Guide image background must be opaque RGB');
@@ -30,25 +58,12 @@ async function actualViewportImage(p,img){
   let samples=scan(4);const coarseCount=samples.length;
   if(coarseCount<8&&i.naturalWidth/Number(i.dataset.cssWidth)>=2)samples=scan(1);
   const sampleCount=samples.length;const selected=sampleCount<=256?samples:Array.from({length:256},(_,n)=>samples[Math.floor(n*sampleCount/256)]);
-  const highDPR=i.naturalWidth/Number(i.dataset.cssWidth)>=2,tiles=[];
-  if(highDPR){
-   // Select entire nonoverlapping 12px patches from the actual decoded
-   // reference, away from the red annotation border. Structured ink must
-   // occur in every tile; blank render cannot satisfy the patch witness.
-   const size=12;
-   for(let y=Math.max(8,Math.ceil(b.y+8));y+size<=Math.min(h-8,b.bottom-8);y+=size)for(let x=Math.max(8,Math.ceil(b.x+8));x+size<=Math.min(w-8,b.right-8);x+=size){
-    if(frames.some(f=>((x<=f.left+5&&x+size>=f.left-5||x<=f.right+5&&x+size>=f.right-5)&&y<=f.bottom+5&&y+size>=f.top-5)||((y<=f.top+5&&y+size>=f.top-5||y<=f.bottom+5&&y+size>=f.bottom-5)&&x<=f.right+5&&x+size>=f.left-5)))continue;
-    let ink=0,min=255,max=0,opaque=true;const rgb=[];
-    for(let yy=y;yy<y+size;yy++)for(let xx=x;xx<x+size;xx++){const k=(yy*w+xx)*4,v=[d[k],d[k+1],d[k+2]];rgb.push(...v);opaque&&=d[k+3]===255;if(v.some((c,j)=>Math.abs(c-blank[j])>=24))ink++;const avg=(v[0]+v[1]+v[2])/3;min=Math.min(min,avg);max=Math.max(max,avg);}
-    if(opaque&&ink>=30&&max-min>=35)tiles.push({x,y,width:size,height:size,rgb});
-   }
-  }
-  const patches=tiles.length<=64?tiles:Array.from({length:64},(_,n)=>tiles[Math.floor(n*tiles.length/64)]);
-  return {samples:selected,sampleCount,coarseCount,highDPR,patches,w,h,source:i.getAttribute("src"),bounds:[b.x,b.y,b.width,b.height],blank};
+  const highDPR=i.naturalWidth/Number(i.dataset.cssWidth)>=2;
+  return {samples:selected,sampleCount,coarseCount,highDPR,w,h,source:i.getAttribute("src"),bounds:[b.x,b.y,b.width,b.height],blank,frames:frames.map(f=>[f.left,f.top,f.right,f.bottom])};
  });
  const png=await p.screenshot({scale:'css',animations:'disabled'}),actual=screenshotPixels(png);assert.deepEqual([actual.w,actual.h],[witness.w,witness.h]);const matches=witness.samples.filter(q=>actual.rgb(q.x,q.y).every((v,j)=>Math.abs(v-q.rgb[j])<=8));
  const flatProof=witness.samples.length>=8&&matches.length>=8&&matches.length/witness.samples.length>=.9;
- if(witness.highDPR&&!flatProof){const proof=verifyHighDPRGuidePatches(witness.patches,actual,witness.blank,witness.source);if(witness.samples.length>=8)assert.ok(matches.length>=8,'High-DPR flat ink witness also needs eight exact matched positions');console.log(JSON.stringify({source:witness.source,highDPRPatchProof:proof,flatInkMatched:matches.length,flatInkSamples:witness.sampleCount}));}
+ if(witness.highDPR&&!flatProof){const patches=await sameCompositorReference(p,img,witness);assert.throws(()=>verifyHighDPRGuidePatches(patches,{rgb:()=>witness.blank},witness.blank,witness.source),/absent\/drifted/);const proof=verifyHighDPRGuidePatches(patches,actual,witness.blank,witness.source);if(witness.samples.length>=8)assert.ok(matches.length>=8,'High-DPR flat ink witness also needs eight exact matched positions');console.log(JSON.stringify({source:witness.source,highDPRPatchProof:proof,flatInkMatched:matches.length,flatInkSamples:witness.sampleCount}));}
  else{assert.ok(witness.samples.length>=8,'decoded source must contain visible stable nonblank pixels: '+JSON.stringify({source:witness.source,bounds:witness.bounds,sourceSamples:witness.sampleCount,coarseSamples:witness.coarseCount,blank:witness.blank}));assert.ok(matches.length>=8&&matches.length/witness.samples.length>=.9,'Actual viewport image pixels absent/drifted: '+witness.source+' '+matches.length+'/'+witness.samples.length+' source '+witness.sampleCount);}
  return png;
 }
