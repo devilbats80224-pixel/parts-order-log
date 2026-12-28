@@ -1,19 +1,24 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
-import {guideContents,guideFiles,verifySupplementalReceipt,verifyCurrentGuideReceipt,verifyIntentReauditReceipt,verifyOrderTrashGuideReceipt} from '../scripts/illustrated-sop.mjs';import {app} from '../server.mjs';
+import {guideContents,guideFiles,verifySupplementalReceipt,verifyCurrentGuideReceipt,verifyIntentReauditReceipt,verifyOrderTrashGuideReceipt,verifyMemberGuideReceipt} from '../scripts/illustrated-sop.mjs';import {app} from '../server.mjs';
 test('actual packaged existing-template guide is public static only, no versioned duplicate, exact PNG type and bytes',async()=>{
  const src=new URL('../illustrated-sop/',import.meta.url),dist=new URL('../dist/',import.meta.url);
  const appFiles=new Map(await Promise.all(['index.html','app.mjs','model.mjs','style.css'].map(async p=>[p,await readFile(new URL('../public/'+p,import.meta.url))])));
- const files=await guideContents(src,appFiles);assert.equal(files.size,28);
- const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link','11-photo'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);assert.doesNotMatch(html,/<a[^>]+href="images\//);assert.equal((html.match(/class="actual-red-frame /g)||[]).length,16);
+ const files=await guideContents(src,appFiles);assert.equal(files.size,32);
+ const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link','11-photo','12-members'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);assert.doesNotMatch(html,/<a[^>]+href="images\//);assert.equal((html.match(/class="actual-red-frame /g)||[]).length,22);
  const classSection=html.match(/<section class="step" id="09-class">.*?<\/section>/s)[0],catalogSection=html.match(/<section class="step" id="01-library">.*?<\/section>/s)[0];assert.match(classSection,/09-class-mobile\.png/);assert.doesNotMatch(classSection,/01-add/);assert.match(catalogSection,/01-add-mobile\.png/);assert.match(html,/手機操作：領料單 Excel 的選檔入口（尚未選檔）/);assert.match(html,/選擇供應料件/);assert.match(html,/匯出整張單 Excel/);
  const receipt=JSON.parse(await readFile(new URL('capture.json',src),'utf8'));
  const trash=verifyOrderTrashGuideReceipt(receipt);assert.equal(trash.captures.length,6);
  const trashSection=html.match(/<section class="step" id="07-remove">.*?<\/section>/s)[0];
  for(const q of trash.captures)assert.ok(trashSection.includes('images/'+q.name));
- assert.match(trashSection,/未保存獨立圖片/);assert.match(trashSection,/成員管理/);
+ assert.doesNotMatch(trashSection,/未保存獨立圖片/);assert.match(trashSection,/成員管理/);
  const badTrash=structuredClone(receipt);badTrash.orderTrashGuide.captures[0].frames[0][0]++;
  assert.throws(()=>verifyOrderTrashGuideReceipt(badTrash),/Exact hosted order trash receipt mismatch/);
+ const member=verifyMemberGuideReceipt(receipt);assert.equal(member.captures.length,4);assert.equal(member.sourceCapture.captures.length,6);
+ const memberSection=html.match(/<section class="step" id="12-members">.*?<\/section>/s)[0];for(const q of member.captures)assert.ok(memberSection.includes('images/'+q.name));
+ assert.doesNotMatch(memberSection,/member-permission-desktop\.png/);assert.match(memberSection,/沒有操作正式訂單/);
+ const badMember=structuredClone(receipt);badMember.memberGuide.captures[0].sha256='0'.repeat(64);assert.throws(()=>verifyMemberGuideReceipt(badMember),/Exact isolated member guide receipt mismatch/);
+
 
  const intent=verifyIntentReauditReceipt(receipt);assert.equal(intent.captures.length,10);const wrongIntent=structuredClone(receipt);wrongIntent.intentReaudit.mobileCorrection.receipt.checks[0].writes=1;assert.throws(()=>verifyIntentReauditReceipt(wrongIntent),/Actual intent re-audit receipt mismatch/);assert.equal(verifySupplementalReceipt(receipt),true);const current=verifyCurrentGuideReceipt(receipt);assert.equal(current.captures.length,10);const bad=structuredClone(receipt);bad.currentGuide.captures[0].sha256="0".repeat(64);assert.throws(()=>verifyCurrentGuideReceipt(bad),/Current actual guide receipt mismatch/);
  const invalid=structuredClone(receipt);invalid.extra.checks[0].originalTimeUnchanged=false;assert.throws(()=>verifySupplementalReceipt(invalid),/supplemental synthetic guide receipt/);

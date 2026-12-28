@@ -2605,5 +2605,228 @@
         ]
       }
     ]
+  },
+  "memberGuide": {
+    "schema": "parts-bound-member-guide-public-v1",
+    "run": 52370423438,
+    "job": 161984884261,
+    "artifact": 18080169122,
+    "reportedArtifactSHA256": "ce2490dcd021e4242a237ab91e4b76738d4fe9883bd58aa80a57da3423033553",
+    "sourceCapture": {
+      "schema": "parts-bound-member-hosted-capture-v1",
+      "productCommit": "ef5a2f89a03068bbedd1885718d97e75425d1698",
+      "captureCommit": "f91f9af7e92fc89c361f4533b9c18f0e4be65df0",
+      "release": "0f1629481c604150294c07ed3257fda4bdf455a4dadc541e1acd9836ba70c67d",
+      "syntheticOnly": true,
+      "physicalPhone": false,
+      "productionWrites": false,
+      "actualPostgres": true,
+      "actualBoundIdentity": true,
+      "actualSoftDelete": true,
+      "actualPermissionRevocation": true,
+      "geometryBasis": "actual-browser-dom-control-rectangles",
+      "captures": [
+        {
+          "name": "member-bound-trash-mobile.png",
+          "sha256": "3161b99684f909f1f8f56a443f67b7ca16d6f03eda629243a8a1b11b09be9f84",
+          "bytes": 112741,
+          "dimensions": [
+            390,
+            844
+          ],
+          "cssWidth": 390,
+          "frames": [
+            [
+              22,
+              349.40625,
+              346,
+              144.75
+            ]
+          ]
+        },
+        {
+          "name": "member-bound-trash-desktop.png",
+          "sha256": "6985a58a429317bed09e5f42ca3a8e28c22654469ea24b7567fec00e52305468",
+          "bytes": 198419,
+          "dimensions": [
+            1280,
+            900
+          ],
+          "cssWidth": 1280,
+          "frames": [
+            [
+              147,
+              389.609375,
+              986,
+              121.5625
+            ]
+          ]
+        },
+        {
+          "name": "member-invite-form-mobile.png",
+          "sha256": "6241ac1c080cf076f9aab310cab105c010c3b3060e55eca33cb23a4f39159a82",
+          "bytes": 92909,
+          "dimensions": [
+            390,
+            844
+          ],
+          "cssWidth": 390,
+          "frames": [
+            [
+              36,
+              228.46875,
+              318,
+              246.5
+            ]
+          ]
+        },
+        {
+          "name": "member-permission-mobile.png",
+          "sha256": "83575f70b4d3fe38e80c79f9e48575ea2e1c11aef508bfdbbfa238331743b37a",
+          "bytes": 92582,
+          "dimensions": [
+            390,
+            844
+          ],
+          "cssWidth": 390,
+          "frames": [
+            [
+              36,
+              411.71875,
+              318,
+              122.375
+            ]
+          ]
+        },
+        {
+          "name": "member-invite-form-desktop.png",
+          "sha256": "9641988fa7dc7b2f7578bd8a68a52b016539bb2ad4f2cef24a1e965d9316de25",
+          "bytes": 157579,
+          "dimensions": [
+            1280,
+            900
+          ],
+          "cssWidth": 1280,
+          "frames": [
+            [
+              337,
+              255.078125,
+              606,
+              225.875
+            ]
+          ]
+        },
+        {
+          "name": "member-permission-desktop.png",
+          "sha256": "9641988fa7dc7b2f7578bd8a68a52b016539bb2ad4f2cef24a1e965d9316de25",
+          "bytes": 157579,
+          "dimensions": [
+            1280,
+            900
+          ],
+          "cssWidth": 1280,
+          "frames": [
+            [
+              337,
+              494.703125,
+              606,
+              74
+            ]
+          ]
+        }
+      ]
+    },
+    "dedupeDesktopPermissionExactSHA": "9641988fa7dc7b2f7578bd8a68a52b016539bb2ad4f2cef24a1e965d9316de25",
+    "additionalMobilePermissionAnnotation": "visually-reviewed-same-capture-pixel-rectangle",
+    "captures": [
+      {
+        "name": "member-invite-form-desktop.png",
+        "sha256": "9641988fa7dc7b2f7578bd8a68a52b016539bb2ad4f2cef24a1e965d9316de25",
+        "bytes": 157579,
+        "dimensions": [
+          1280,
+          900
+        ],
+        "cssWidth": 1280,
+        "frames": [
+          [
+            337,
+            255.078125,
+            606,
+            225.875
+          ],
+          [
+            337,
+            494.703125,
+            606,
+            74
+          ]
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "member-invite-form-mobile.png",
+        "sha256": "6241ac1c080cf076f9aab310cab105c010c3b3060e55eca33cb23a4f39159a82",
+        "bytes": 92909,
+        "dimensions": [
+          390,
+          844
+        ],
+        "cssWidth": 390,
+        "frames": [
+          [
+            36,
+            228.46875,
+            318,
+            246.5
+          ],
+          [
+            36,
+            489,
+            318,
+            122
+          ]
+        ],
+        "mode": "mobile"
+      },
+      {
+        "name": "member-bound-trash-desktop.png",
+        "sha256": "6985a58a429317bed09e5f42ca3a8e28c22654469ea24b7567fec00e52305468",
+        "bytes": 198419,
+        "dimensions": [
+          1280,
+          900
+        ],
+        "cssWidth": 1280,
+        "frames": [
+          [
+            147,
+            389.609375,
+            986,
+            121.5625
+          ]
+        ],
+        "mode": "desktop"
+      },
+      {
+        "name": "member-bound-trash-mobile.png",
+        "sha256": "3161b99684f909f1f8f56a443f67b7ca16d6f03eda629243a8a1b11b09be9f84",
+        "bytes": 112741,
+        "dimensions": [
+          390,
+          844
+        ],
+        "cssWidth": 390,
+        "frames": [
+          [
+            22,
+            349.40625,
+            346,
+            144.75
+          ]
+        ],
+        "mode": "mobile"
+      }
+    ]
   }
 }
