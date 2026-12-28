@@ -110,3 +110,9 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 #part-photo-manage{text-align:left}
 #part-photo-dialog:has(#part-photo-manage:not([hidden])) #part-photo-image{max-height:52dvh}
 #part-photo-dialog::backdrop{background:#0c2a23b5}
+.order-trash-panel{display:flex;flex-direction:column;align-items:stretch;gap:10px;overflow-wrap:anywhere}
+.order-trash-panel h3,.order-trash-panel p{margin:0}
+.trash-card{border:1px solid var(--line,#d5dce2);border-radius:8px;padding:10px;display:grid;gap:6px;min-width:0}
+.trash-actions{display:flex;flex-wrap:wrap;gap:8px}
+.trash-actions button{min-height:36px}
+.trash-audit{margin:0;padding-inline-start:24px;display:grid;gap:6px}

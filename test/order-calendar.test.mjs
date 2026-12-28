@@ -66,7 +66,7 @@ test('once handed off, 第 2 單 remains the same through removal, append and re
  s.orders=[newest,middle,older];
  const keys=()=>Object.fromEntries(numberedOrderBatches(s).map(g=>[g.id,g.number]));
  assert.deepEqual(keys(),{old:1,keep:2,new:3});
- save(s,{type:'row-remove',scope:'orders',id:older.id,version:older.version});
+ save(s,{type:'row-remove',scope:'orders',id:older.id,version:older.version,baseRevision:s.revision,actor:'TEST-E001'});
  assert.equal(filterOrderBatches(s,{query:'第 2 單'})[0]?.id,'keep');
  assert.deepEqual(keys(),{keep:2,new:3});
  save(s,{type:'create',batchId:middle.batchId,rows:[{partId:'sample-a',qty:1}]});
@@ -74,10 +74,10 @@ test('once handed off, 第 2 單 remains the same through removal, append and re
  assert.equal(candidate.id,'keep');assert.equal(candidate.note,'交接測試');assert.equal(candidate.openedAt,'2026-01-01T02:00:00.000Z');
  save(s,{type:'create',rows:[{partId:'sample-a',qty:1}]});
  const extra=s.orders[0];assert.equal(keys()[extra.batchId],4);
- save(s,{type:'row-remove',scope:'orders',id:extra.id,version:extra.version});
+ save(s,{type:'row-remove',scope:'orders',id:extra.id,version:extra.version,baseRevision:s.revision,actor:'TEST-E001'});
  save(s,{type:'create',rows:[{partId:'sample-a',qty:1}]});
  assert.equal(keys()[s.orders[0].batchId],5);
- save(s,{type:'row-restore',scope:'orders',id:older.id,version:s.removedOrders.find(x=>x.record.id===older.id).record.version});
+ save(s,{type:'row-restore',scope:'orders',id:older.id,version:s.removedOrders.find(x=>x.record.id===older.id).record.version,baseRevision:s.revision,actor:'TEST-E001'});
  assert.equal(keys().old,1);assert.equal(keys().keep,2);
 });
 
@@ -86,7 +86,7 @@ test('editing a batch note changes only selected active and archived member note
  const s=fresh(),line={partId:'sample-a',qty:1};
  save(s,{type:'create',batchNote:'原批次',rows:[line,line]});
  const g=orderBatches(s)[0],archived=g.rows[0],active=g.rows[1];
- save(s,{type:'row-remove',scope:'orders',id:archived.id,version:archived.version});
+ save(s,{type:'row-remove',scope:'orders',id:archived.id,version:archived.version,baseRevision:s.revision,actor:'TEST-E001'});
  save(s,{type:'create',batchNote:'其他批次',rows:[line]});
  const other=s.orders.find(x=>x.batchId!==g.id),otherBefore=structuredClone(other),oldTrash=structuredClone(s.removedOrders[0]),activeBefore=structuredClone(active);
  assert.throws(()=>save(s,{type:'batch-note',batchId:g.id,baseRevision:s.revision-1,note:'不准寫'}),/重新載入/);
@@ -98,7 +98,7 @@ test('editing a batch note changes only selected active and archived member note
  assert.equal(s.removedOrders[0].removedAt,oldTrash.removedAt);assert.equal(s.removedOrders[0].index,oldTrash.index);
  assert.equal(s.removedOrders[0].record.batchNote,'更新交期進度');
  save(s,{type:'create',batchId:g.id,rows:[line]});
- const restored=s.removedOrders[0].record;save(s,{type:'row-restore',scope:'orders',id:restored.id,version:restored.version});
+ const restored=s.removedOrders[0].record;save(s,{type:'row-restore',scope:'orders',id:restored.id,version:restored.version,baseRevision:s.revision,actor:'TEST-E001'});
  assert.ok(orderBatches(s).find(x=>x.id===g.id).rows.every(x=>x.batchNote==='更新交期進度'));
  assert.equal(filterOrderBatches(s,{query:'更新交期'}).length,1);
  save(s,{type:'batch-note',batchId:g.id,baseRevision:s.revision,note:''});

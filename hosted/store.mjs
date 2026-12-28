@@ -21,10 +21,10 @@ export function connect(connectionString,tls=true,ca){
  url.search='';
  return new pg.Pool({connectionString:url.href,ssl:tls?tlsOptions(ca):undefined,max:2,connectionTimeoutMillis:5000,idleTimeoutMillis:10000});
 }
-const structural=new Set(['field','field-order','column-layout','field-remove','field-restore','column-visibility','row-remove','row-restore','batch-remove','batch-restore','catalog-class','catalog-import','batch-note']);
+const structural=new Set(['field','field-order','column-layout','field-remove','field-restore','column-visibility','row-remove','row-restore','batch-remove','batch-restore','batch-purge','row-purge','catalog-class','catalog-import','batch-note']);
 function memberView(state,role){
  if(role==='owner')return state;
- const {removedOrders,removedParts,removedFields,orderNumbers,...visible}=state;
+ const {removedOrders,removedParts,removedFields,orderNumbers,orderAudit,orderOpenings,...visible}=state;
  // Both roles see identical numbers and opening times for active orders only.
  const groups=numberedOrderBatches(state);
  const opened=new Map(groups.map(g=>[g.id,g.openedAt]));
@@ -122,7 +122,7 @@ export function store(pool,owner){
    const old=(await c.query('SELECT rev,state FROM parts_orders.ledger WHERE id=1 FOR UPDATE')).rows[0];
    if(a.type==='part'&&a.id&&a.baseRevision!==old.rev)throw conflict();
    let next;
-   try{next=save(old.state,a);}catch(e){
+   try{next=save(old.state,a,{auditRole:role});}catch(e){
     throw new AccessError(/^(?:另一個人|訂單版本已變更)/.test(e.message)?409:422,e.message==='不支援這個操作。'?'不支援這個操作。':e.message);
    }
    const serialized=JSON.stringify(next);

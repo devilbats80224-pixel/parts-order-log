@@ -96,6 +96,7 @@ export function orderBatches(s){
  }
  for(const {record} of s.removedOrders??[]){const g=groups.get(orderGroupId(record));if(g)addOpening(g,record);}
  for(const [id,t] of anchored)groups.get(id).openedAt=t;
+ for(const [id,g] of groups){const t=storedTime(s.orderOpenings?.[id]);if(t&&(!g.openedAt||t<g.openedAt))g.openedAt=t;}
  return [...groups.values()];
 }
 const chronologicalOrders=s=>orderBatches(s).reverse().sort((a,b)=>(a.openedAt??'').localeCompare(b.openedAt??''));
@@ -128,6 +129,10 @@ export function removedOrderBatches(s){
   group.rows.push(entry);
  }
  return [...groups.values()];
+}
+export function removedOrderRows(s){
+ const numbers=orderNumbersFor(s),pending=new Set(removedOrderBatches(s).map(g=>g.id));
+ return (s.removedOrders??[]).filter(r=>!r.batchRemovalId).map(r=>({...r,number:numbers.get(orderGroupId(r.record)),pendingBatch:pending.has(orderGroupId(r.record))}));
 }
 export function orderPeriods(groups){
  const years=new Map();
@@ -249,7 +254,7 @@ function editCatalogRow(s,a){
  stockValid(s,next,{allowPartial:catalogIncomplete(old)});
  s.parts=s.parts.map(p=>p.id===next.id?next:p);
 }
-function trashRow(s,a){
+function trashRow(s,a,attribution){
  const scope=requireScope(a),isOrder=scope==='orders';
  const key=isOrder?'removedOrders':'removedParts',trash=s[key]??[];
  if(!isOrder)checkRev(s,a);
@@ -260,7 +265,7 @@ function trashRow(s,a){
   const o=items[i];
   if(isOrder)checkVersion(a,o);
   const record=isOrder?{...o,version:o.version+1,updatedAt:now}:o;
-  s[key]=[...trash,{record,index:i,removedAt:now}];
+  s[key]=[...trash,{record,index:i,removedAt:now,...(isOrder?attribution:{})}];
   s[scope]=items.filter(o=>o.id!==a.id);
  }else{
   const entry=trash.find(x=>x.record.id===a.id);
@@ -275,20 +280,20 @@ function trashRow(s,a){
   s[key]=trash.filter(x=>x.record.id!==a.id);
  }
 }
-function trashBatch(s,a){
+function trashBatch(s,a,attribution){
  checkRev(s,a);
  const trash=s.removedOrders??[],now=new Date().toISOString();
  if(a.type==='batch-remove'){
-  checkKeys(a,['type','batchId','baseRevision']);
+  checkKeys(a,['type','batchId','baseRevision','actor']);
   if(typeof a.batchId!=='string'||!a.batchId)throw Error('找不到這張訂單。');
   const group=orderBatches(s).find(g=>g.id===a.batchId);
   if(!group)throw Error('找不到這張訂單。');
   const removalId=id(),chosen=new Set(group.rows.map(o=>o.id));
-  const entries=s.orders.flatMap((o,index)=>chosen.has(o.id)?[{record:{...o,version:o.version+1,updatedAt:now},index,removedAt:now,batchRemovalId:removalId}]:[]);
+  const entries=s.orders.flatMap((o,index)=>chosen.has(o.id)?[{record:{...o,version:o.version+1,updatedAt:now},index,removedAt:now,batchRemovalId:removalId,...attribution}]:[]);
   const next=s.orders.filter(o=>!chosen.has(o.id));
   setOrders(s,next);s.removedOrders=[...trash,...entries];
  }else{
-  checkKeys(a,['type','removalId','baseRevision']);
+  checkKeys(a,['type','removalId','baseRevision','actor']);
   if(typeof a.removalId!=='string'||!a.removalId)throw Error('找不到要還原的訂單。');
   const group=removedOrderBatches(s).find(g=>g.removalId===a.removalId);
   if(!group)throw Error('找不到要還原的訂單。');
@@ -299,6 +304,46 @@ function trashBatch(s,a){
   }
   setOrders(s,rebuilt);s.removedOrders=trash.filter(x=>x.batchRemovalId!==a.removalId);
  }
+}
+function orderTrashOperation(s,a,role,numbers){
+ checkRev(s,a);
+ if(!['owner','local'].includes(role))throw Error('只有管理者可以操作已刪除訂單。');
+ if(typeof a.actor!=='string'||!a.actor.trim()||a.actor.trim().length>80||/[\x00-\x1f\x7f]/u.test(a.actor))throw Error('請填寫有效的姓名或工號。');
+ const attribution={actor:a.actor.trim(),actorKind:'self-reported',role};
+ const batch=a.type.startsWith('batch-'),removing=a.type.endsWith('-remove'),purging=a.type.endsWith('-purge');
+ const trash=s.removedOrders??[];
+ let rows,key;
+ if(batch){
+  const g=removing?orderBatches(s).find(x=>x.id===a.batchId):removedOrderBatches(s).find(x=>x.removalId===a.removalId);
+  if(!g)throw Error('找不到指定訂單。');
+  key=g.id;rows=removing?g.rows:g.rows.map(x=>x.record);
+ }else{
+  checkKeys(a,['type','scope','id','version','baseRevision','actor',...(purging?['confirmNumber','confirmCount']:[])]);
+  const entry=removing?null:trash.find(x=>x.record.id===a.id);
+  const row=removing?s.orders.find(x=>x.id===a.id):entry?.record;
+  if(!row)throw Error('找不到指定訂單列。');
+  if(entry?.batchRemovalId)throw Error('請以整張訂單操作。');
+  checkVersion(a,row);key=orderGroupId(row);rows=[row];
+ }
+ const number=numbers[key],count=rows.length;
+ if(!Number.isSafeInteger(number)||!count)throw Error('無法確認原訂單單號與筆數。');
+ if(purging){
+  if(batch)checkKeys(a,['type','removalId','baseRevision','actor','confirmNumber','confirmCount']);
+  if(a.confirmNumber!==number||a.confirmCount!==count)throw Error('永久刪除確認的原單號或筆數不符。');
+  const removedIds=new Set(rows.map(x=>x.id));
+  if(s.orders.some(x=>removedIds.has(x.id)))throw Error('指定資料仍在現行訂單，不得永久刪除。');
+  const remaining=trash.filter(x=>batch?x.batchRemovalId!==a.removalId:x.record.id!==a.id);
+  // Keep the opening time for a surviving legacy row even if the purged row
+  // supplied its earliest timestamp. No order contents remain in the audit.
+  const survivors=[...s.orders,...remaining.map(x=>x.record)].filter(x=>orderGroupId(x)===key);
+  if(survivors.length){
+   const group=orderBatches(s).find(x=>x.id===key)??orderBatches({orders:trash.map(x=>x.record),orderOpenings:s.orderOpenings}).find(x=>x.id===key);
+   if(group?.openedAt)s.orderOpenings={...s.orderOpenings,[key]:group.openedAt};
+  }else if(s.orderOpenings&&Object.hasOwn(s.orderOpenings,key)){const next={...s.orderOpenings};delete next[key];s.orderOpenings=next;}
+  s.removedOrders=remaining;
+ }else if(batch)trashBatch(s,a,attribution);
+ else trashRow(s,a,attribution);
+ s.orderAudit=[...(s.orderAudit??[]),{at:new Date().toISOString(),number,count,action:a.type,...attribution}];
 }
 function trashField(s,a){
  const scope=requireScope(a);checkRev(s,a);
@@ -768,12 +813,15 @@ function importCatalog(s,a){
  if(nodes.length||s.catalogClasses)s.catalogClasses=nodes;
 }
 
-export function save(s,a){
+export function save(s,a,{auditRole='local'}={}){
  // Capture the current visible labels before a create/remove/restore can alter
  // the legacy projection. The existing ledger transaction persists them.
- const preserveNumbers=['create','batch-remove','batch-restore'].includes(a.type)||(a.scope==='orders'&&['row-remove','row-restore'].includes(a.type));
+ const orderTrash=['batch-remove','batch-restore','batch-purge'].includes(a.type)||(a.scope==='orders'&&['row-remove','row-restore','row-purge'].includes(a.type));
+ const preserveNumbers=a.type==='create'||orderTrash;
  const priorNumbers=preserveNumbers?Object.fromEntries(orderNumbersFor(s)):null;
- if(a.type==='catalog-import'){
+ if(orderTrash){
+   orderTrashOperation(s,a,auditRole,priorNumbers);
+ }else if(a.type==='catalog-import'){
    importCatalog(s,a);
  }else if(a.type==='catalog-class'){
    editCatalogClass(s,a);
@@ -830,8 +878,6 @@ export function save(s,a){
    editCatalogRow(s,a);
  }else if(a.type==='row-remove'||a.type==='row-restore'){
    trashRow(s,a);
- }else if(a.type==='batch-remove'||a.type==='batch-restore'){
-   trashBatch(s,a);
  }else if(a.type==='field-remove'||a.type==='field-restore'){
    trashField(s,a);
  }else if(a.type==='column-visibility'){
