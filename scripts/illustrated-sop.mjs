@@ -4,7 +4,8 @@ import {dirname} from 'node:path';
 const CAPTURE_NAMES=Object.freeze(["01-library-desktop.png", "01-add-desktop.png", "02-new-desktop.png", "02-order-desktop.png", "02-save-desktop.png", "03-track-desktop.png", "03-received-desktop.png", "01-library-mobile.png", "01-add-mobile.png", "02-new-mobile.png", "02-order-mobile.png", "02-save-mobile.png", "03-track-mobile.png", "03-received-mobile.png", "04-import-desktop.png", "04-preview-desktop.png", "04-export-desktop.png", "04-import-mobile.png", "04-preview-mobile.png", "04-export-mobile.png",...["05-edit-desktop.png", "05-save-edit-desktop.png", "06-note-desktop.png", "06-note-save-desktop.png", "07-remove-desktop.png", "07-restore-open-desktop.png", "07-restore-row-desktop.png", "08-column-desktop.png", "08-column-save-desktop.png", "09-class-desktop.png", "09-class-save-desktop.png", "10-link-desktop.png", "10-link-select-desktop.png", "10-association-desktop.png", "10-association-save-desktop.png", "09-class-remove-desktop.png", "05-edit-mobile.png", "05-save-edit-mobile.png", "06-note-mobile.png", "06-note-save-mobile.png", "07-remove-mobile.png", "07-restore-open-mobile.png", "07-restore-row-mobile.png", "08-column-mobile.png", "08-column-save-mobile.png", "09-class-mobile.png", "09-class-save-mobile.png", "10-link-mobile.png", "10-link-select-mobile.png", "10-association-mobile.png", "10-association-save-mobile.png", "09-class-remove-mobile.png"]]);
 const NAMES=Object.freeze(["actual-catalog-result-desktop.png","actual-catalog-mobile.png","02-save-desktop.png","02-save-mobile.png","actual-order-full-desktop.png","actual-order-mobile.png","04-import-desktop.png","04-import-mobile.png","01-add-desktop.png","01-add-mobile.png"]);
 const REAUDIT_NAMES=Object.freeze(["02-new-desktop.png","02-new-mobile.png","02-order-desktop.png","02-order-mobile.png","04-export-desktop.png","04-export-mobile.png","08-column-desktop.png","08-column-mobile.png","09-class-desktop.png","09-class-mobile.png"]);
-const ALL_NAMES=Object.freeze([...NAMES,...REAUDIT_NAMES]);
+const TRASH_NAMES=Object.freeze(['whole-order-desktop.png','whole-order-mobile.png','order-trash-visible-desktop.png','order-trash-visible-mobile.png','order-trash-purge-audit-desktop.png','order-trash-purge-audit-mobile.png']);
+const ALL_NAMES=Object.freeze([...NAMES,...REAUDIT_NAMES,...TRASH_NAMES]);
 export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...ALL_NAMES.map(n=>'sop/images/'+n)]);
 const H=b=>createHash('sha256').update(b).digest('hex');
 export function verifyVisualCorrectionReceipt(r){
@@ -31,6 +32,19 @@ export function verifySupplementalReceipt(r){
 }
 export function verifyCurrentGuideReceipt(r){const c=r.currentGuide;if(!c||H(JSON.stringify(c))!=='38ce5b22830f89717aa4a71f5eb4a02e7cd9eb1839916fff4aa91034c94d01e7'||c.actualExistingReadOnly!==true||c.productionWrites!==false)throw Error("Current actual guide receipt mismatch");return c;}
 export function verifyIntentReauditReceipt(r){const c=r.intentReaudit;if(!c||H(JSON.stringify(c))!=='726f2636da635436a44f82bce75bb3a38c344dc464ed2e527e58a312713d8364'||c.original.receipt.noInventedPartNumberPriceOrOrder!==true||c.mobileCorrection.receipt.noInventedPartNumberPriceOrOrder!==true||JSON.stringify(c.original.receipt.source)!==JSON.stringify(c.mobileCorrection.receipt.source)||[...c.original.receipt.checks,...c.mobileCorrection.receipt.checks].some(q=>q.writes!==0||q.outward!==0||q.actualBlankPartNumber!==true||q.actualBlankPrice!==true||q.actualNoOrder!==true)||JSON.stringify(c.captures.map(q=>q.name).sort())!==JSON.stringify([...REAUDIT_NAMES].sort()))throw Error('Actual intent re-audit receipt mismatch');return c;}
+export function verifyOrderTrashGuideReceipt(r){
+ const q=r.orderTrashGuide;
+ if(!q||H(JSON.stringify(q))!=='c05e9d802802eceb6b5bb31e0ef7bca8aabcedb4f712a474e6c846ceb4efd808'||q.syntheticOnly!==true||q.physicalPhone!==false||q.productionWrites!==false||JSON.stringify(q.captures.map(v=>v.name))!==JSON.stringify(TRASH_NAMES))throw Error('Exact hosted order trash receipt mismatch');
+ for(const v of q.captures){
+  const [w,h]=v.dimensions;
+  if(!v.frames.length||v.frames.some(([x,y,a,b])=>![x,y,a,b].every(Number.isSafeInteger)||x<0||y<0||a<=0||b<=0||x+a>w||y+b>h))throw Error('Order trash annotation outside captured pixels');
+ }
+ return q;
+}
+function trashFrameCSS(q,i,j){
+ const [w,h]=q.dimensions,[x,y,a,b]=q.frames[j],pct=(v,d)=>(100*v/d).toFixed(8)+'%';
+ return '.frame-trash-'+i+'-'+j+'{left:'+pct(x,w)+';top:'+pct(y,h)+';width:'+pct(a,w)+';height:'+pct(b,h)+'}';
+}
 export async function guideContents(source,appFiles){
  const info=await lstat(source);if(info.isSymbolicLink()||!info.isDirectory())throw Error('Invalid guide source');
  async function walk(rel=''){const result=[];for(const n of await readdir(new URL(rel,source))){const p=rel+n,st=await lstat(new URL(p,source));if(st.isSymbolicLink())throw Error('Guide symlink denied');if(st.isDirectory())result.push(...await walk(p+'/'));else if(st.isFile())result.push(p);else throw Error('Guide file denied');}return result;}
@@ -45,9 +59,12 @@ export async function guideContents(source,appFiles){
  const rows=new Map(r.captures.map(q=>[q.name,q]));if(rows.size!==CAPTURE_NAMES.length||r.captures.length!==CAPTURE_NAMES.length)throw Error('Guide image receipt count mismatch');
  const current=verifyCurrentGuideReceipt(r);const currentRows=new Map(current.captures.map(q=>[q.name,q]));if(currentRows.size!==NAMES.length)throw Error('Current guide image count mismatch');
  const intent=verifyIntentReauditReceipt(r);for(const q of intent.captures)currentRows.set(q.name,q);
+ const trash=verifyOrderTrashGuideReceipt(r);for(const q of trash.captures)currentRows.set(q.name,q);
  const files=new Map();for(const name of guideFiles){const b=await readFile(new URL(name.slice(4),source));if(name.endsWith('.png')){const q=currentRows.get(name.split('/').at(-1)),dim=q?.dimensions;if(!q||q.bytes!==b.length||q.sha256!==H(b)||b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||b.readUInt32BE(16)!==dim[0]||b.readUInt32BE(20)!==dim[1]||JSON.stringify(q.dimensions)!==JSON.stringify(dim))throw Error('Guide screenshot mismatch: '+name);}files.set(name,b);}
  const html=files.get('sop/index.html').toString();if(!html.includes('data-guide-state="verified-actual-existing-template"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...ALL_NAMES].sort()))throw Error('Guide HTML image refs mismatch');
- if((html.match(/class="operation-context/g)||[] ).length!==20||(html.match(/<figcaption>手機操作：/g)||[] ).length!==10||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==8)throw Error('Readable desktop crop and mobile heading required');
+ if((html.match(/class="operation-context/g)||[] ).length!==26||(html.match(/<figcaption>手機操作：/g)||[] ).length!==13||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==16)throw Error('Readable desktop crop and mobile heading required');
+ const css=files.get('sop/style.css').toString();
+ for(const [i,q] of trash.captures.entries())for(const j of q.frames.keys())if(!css.includes(trashFrameCSS(q,i,j)))throw Error('Order trash annotation geometry mismatch');
  return files;
 }
 export async function buildIllustratedGuide(source,output,appFiles){

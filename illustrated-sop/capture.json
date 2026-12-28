@@ -2464,5 +2464,146 @@
         "frames": []
       }
     ]
+  },
+  "orderTrashGuide": {
+    "schema": "parts-order-trash-hosted-actual-v1",
+    "commit": "19f2e5f87a15d863d9ea8d6192c3d16f7a80a3d2",
+    "release": "0f1629481c604150294c07ed3257fda4bdf455a4dadc541e1acd9836ba70c67d",
+    "run": 52367260240,
+    "job": 161974038062,
+    "artifact": 18079428146,
+    "reportedArtifactSHA256": "37cd56f55526cbc47116c20a848e22678ec4aa39e00872c459031cef048b5643",
+    "syntheticOnly": true,
+    "physicalPhone": false,
+    "productionWrites": false,
+    "annotationBasis": "visually-reviewed-original-screenshot-pixel-rectangles",
+    "captures": [
+      {
+        "name": "whole-order-desktop.png",
+        "sha256": "5de85f6a7f434f97b99aeb5db68f02991f5a4dfbd71364d484774aa15bd85525",
+        "bytes": 122113,
+        "dimensions": [
+          1100,
+          1020
+        ],
+        "cssWidth": 1100,
+        "mode": "desktop",
+        "frames": [
+          [
+            973,
+            636,
+            74,
+            39
+          ]
+        ]
+      },
+      {
+        "name": "whole-order-mobile.png",
+        "sha256": "d8358419932335385c64b6c602f3637ee34c61475cdfd97e37908d1806bc4712",
+        "bytes": 67565,
+        "dimensions": [
+          390,
+          844
+        ],
+        "cssWidth": 390,
+        "mode": "mobile",
+        "frames": [
+          [
+            299,
+            799,
+            75,
+            38
+          ]
+        ]
+      },
+      {
+        "name": "order-trash-visible-desktop.png",
+        "sha256": "9f39e84fefafd4c3489436081d290c67e66bad5f1d3b437693f462b58bd2ffa3",
+        "bytes": 122455,
+        "dimensions": [
+          1280,
+          900
+        ],
+        "cssWidth": 1280,
+        "mode": "desktop",
+        "frames": [
+          [
+            328,
+            511,
+            114,
+            49
+          ],
+          [
+            145,
+            644,
+            991,
+            125
+          ]
+        ]
+      },
+      {
+        "name": "order-trash-visible-mobile.png",
+        "sha256": "7b72f58a463ed5fbe7dda717850e9cc303a7ea47c59b5f4cb1a1a29b61a2d89e",
+        "bytes": 291161,
+        "dimensions": [
+          1170,
+          1992
+        ],
+        "cssWidth": 390,
+        "mode": "mobile",
+        "frames": [
+          [
+            33,
+            574,
+            547,
+            131
+          ],
+          [
+            63,
+            1087,
+            1042,
+            439
+          ]
+        ]
+      },
+      {
+        "name": "order-trash-purge-audit-desktop.png",
+        "sha256": "bdd988e541351d00a4aca930c4732f6d922bcd0cfdd96a8cfe4d2c5b9ebcde22",
+        "bytes": 140540,
+        "dimensions": [
+          1280,
+          900
+        ],
+        "cssWidth": 1280,
+        "mode": "desktop",
+        "frames": [
+          [
+            144,
+            662,
+            626,
+            59
+          ]
+        ]
+      },
+      {
+        "name": "order-trash-purge-audit-mobile.png",
+        "sha256": "4f72bbc3bd5a37d1fef122a35d91a9112f32d8cd67c99f6503db2918eb4b5442",
+        "bytes": 383079,
+        "dimensions": [
+          1170,
+          1992
+        ],
+        "cssWidth": 390,
+        "mode": "mobile",
+        "frames": [
+          [
+            61,
+            934,
+            1048,
+            230
+          ]
+        ]
+      }
+    ]
   }
 }
