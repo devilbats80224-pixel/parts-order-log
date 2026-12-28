@@ -47,9 +47,9 @@ export function handler(store,origin,owner){
      return new Response(bytes,{headers:{...secureHeaders,'content-type':'image/jpeg','cross-origin-resource-policy':'same-origin'}});
     }
     if(path==='access'){
-     let role=null;
-     try{role=await store.inspect(session(req));}catch(e){if(e.status!==401)throw e;}
-     return response({mode:'shared',role});
+     let access={role:null};
+     try{access=await store.inspectAccess(session(req));}catch(e){if(e.status!==401)throw e;}
+     return response({mode:'shared',...access});
     }
     if(path==='state')return response(await store.read(session(req)));
     if(path==='invites')return response({invites:await store.listInvites(session(req))});
@@ -78,11 +78,13 @@ export function handler(store,origin,owner){
     if(path==='logout'){await store.logout(d);return response({ok:true},200,{'set-cookie':cookie('',0)});}
     if(path==='state')return response(await store.write(d,a));
     if(path==='invite'){
-     const label=String(a.label??'').trim();
-     if(!label||label.length>80)throw new AccessError(422,'請輸入 1 到 80 字的邀請備註。');
-     const s=token();await store.createInvite(d,{label,digest:digest(s),id:randomUUID()});
+     const text=(v,max)=>typeof v==='string'&&v.length<=max&&!/[\x00-\x1f\x7f]/u.test(v)?v.trim():null;
+     const personName=text(a.personName??'',80),employeeId=text(a.employeeId??'',40);
+     if(Object.keys(a).some(k=>!['personName','employeeId','canDeleteOrders'].includes(k))||personName===null||employeeId===null||!personName&&!employeeId||typeof a.canDeleteOrders!=='boolean')throw new AccessError(422,'必須設定姓名或工號及有效權限。');
+     const s=token();await store.createInvite(d,{label:personName||employeeId,personName,employeeId,canDeleteOrders:a.canDeleteOrders,digest:digest(s),id:randomUUID()});
      return response({url:origin+'/#invite='+s},201);
     }
+    if(path==='invite-permission'&&uuid(a.id)&&Object.keys(a).length===2&&typeof a.canDeleteOrders==='boolean'){await store.setInvitePermission(d,a.id,a.canDeleteOrders);return response({ok:true});}
     if(path==='revoke'&&uuid(a.id)){await store.revokeInvite(d,a.id);return response({ok:true});}
    }
    return response({error:'找不到此操作。'},404);

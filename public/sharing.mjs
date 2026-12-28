@@ -43,12 +43,13 @@ function enterForm(pane){
  };
 }
 function invitePanel(){
- const dialog=node('dialog','',{'aria-label':'管理邀請'});
+ const dialog=node('dialog','',{'aria-label':'成員管理'});
  const top=node('div','',{class:'dialog-head'});const close=button('關閉');
- top.append(node('h2','管理邀請'),close);close.onclick=()=>dialog.close();
- const form=node('form'),label=node('label','邀請對象備註');
- const val=node('input','',{maxlength:'80',required:'',placeholder:'例如：夜班值班同仁'});
- const submit=button('建立單次邀請');submit.type='submit';label.append(val);form.append(label,submit);
+ top.append(node('h2','成員管理'),close);close.onclick=()=>dialog.close();
+ const form=node('form','',{class:'member-profile-form'}),nameLabel=node('label','姓名'),idLabel=node('label','工號');
+ const person=node('input','',{maxlength:'80',placeholder:'請填姓名（或工號）'}),employee=node('input','',{maxlength:'40',placeholder:'請填工號（或姓名）'});
+ const grant=node('label','允許軟刪訂單（不得還原、永久刪除或管理成員）',{class:'member-delete-permission'}),permission=node('input','',{type:'checkbox'});grant.prepend(permission);
+ const submit=button('建立個人單次邀請');submit.type='submit';nameLabel.append(person);idLabel.append(employee);form.append(nameLabel,idLabel,grant,submit);
  const status=node('p','',{role:'status',class:'hint'});
  const result=node('div','',{hidden:''});const link=node('input','',{readonly:'','aria-label':'新邀請連結'}),copy=button('複製邀請連結');
  result.append(link,copy);
@@ -62,8 +63,20 @@ function invitePanel(){
   for(const i of invites){
    const row=node('div','',{class:'item item-foot'});
    const active=i.revoked_at?'已撤銷':i.used_at?'已啟用':Date.parse(i.expires_at)>Date.now()?'等候開啟':'連結已到期';
-   row.append(node('span',i.label+' · '+active));
+   const profile=i.profile,available=!i.revoked_at&&(!!i.used_at||Date.parse(i.expires_at)>Date.now()),identity=profile?[profile.personName,profile.employeeId].filter(Boolean).join('／'):i.label+'（舊邀請未綁定）';
+   row.append(node('span',identity+' · '+active+' · '+(available&&profile?.canDeleteOrders?'可軟刪訂單':'不可刪除訂單')));
    if(!i.revoked_at){
+    if(profile&&available){
+     const change=button(profile.canDeleteOrders?'取消刪除權限':'授予軟刪權限');
+     change.onclick=async()=>{
+      const enable=!profile.canDeleteOrders;
+      if(!confirm((enable?'授予':'取消')+identity+' 的軟刪訂單權限？還原、永久刪除與成員管理仍限管理者。'))return;
+      change.disabled=true;
+      try{await request('invite-permission',{id:i.id,canDeleteOrders:enable});await reload();document.dispatchEvent(new Event('parts-member-profile-changed'));status.textContent='權限已更新。';}
+      catch(e){status.textContent=e.message;change.disabled=false;}
+     };
+     row.append(change);
+    }
     const revoke=button('撤銷');
     revoke.onclick=async()=>{
      if(!confirm('確定撤銷這個邀請？由它進入的瀏覽器將不能繼續讀寫。'))return;
@@ -78,14 +91,15 @@ function invitePanel(){
  form.onsubmit=async e=>{
   e.preventDefault();submit.disabled=true;link.value='';result.hidden=true;
   try{
-   const {url}=await request('invite',{label:val.value});
-   link.value=url;result.hidden=false;val.value='';status.textContent='連結只顯示這一次。請只交給要邀請的人。';await reload();
+   if(!person.value.trim()&&!employee.value.trim())throw Error('請至少填寫姓名或工號。');
+   const {url}=await request('invite',{personName:person.value,employeeId:employee.value,canDeleteOrders:permission.checked});
+   link.value=url;result.hidden=false;person.value='';employee.value='';permission.checked=false;status.textContent='連結只顯示這一次。請只交給已綁定的本人。';await reload();document.dispatchEvent(new Event('parts-member-profile-changed'));
   }catch(e){status.textContent=e.message;}
   finally{submit.disabled=false;}
  };
- dialog.append(top,node('p','連結可開啟一次，14 天內有效。啟用後可使用 90 天，管理者可隨時停止存取。',{class:'hint'}),form,status,result,list);
+ dialog.append(top,node('p','姓名與工號由管理者預填，至少一欄。個人連結只能使用一次，14 天內有效；啟用後可使用 90 天。不要分享連結或已登入的裝置。舊邀請不會自動取得刪除權。管理通行碼仍為共用管理角色，不代表個人驗證。',{class:'hint'}),form,status,result,list);
  document.body.append(dialog);
- const open=button('管理邀請');heading().append(open);
+ const open=button('成員管理');heading().append(open);
  open.onclick=()=>{dialog.showModal();reload().catch(e=>{status.textContent=e.message;});};
  dialog.onclose=()=>{link.value='';result.hidden=true;};
 }
@@ -111,6 +125,12 @@ export async function sharingGate(){
   if(who.role==='owner')invitePanel();
   const logout=button('登出');heading().append(logout);logout.onclick=()=>request('logout',{}).then(()=>location.reload()).catch(e=>banner(e.message));
   document.documentElement.dataset.partsRole=who.role;
+  if(who.role==='member'){
+   document.documentElement.dataset.partsCanDeleteOrders=String(who.canDeleteOrders===true);
+   const person=[who.personName,who.employeeId].filter(Boolean).join('／');
+   if(person)heading().append(node('span','管理者綁定：'+person,{class:'hint'}));
+  }
+
   for(const id of ['field-button','part-field-button','orders-restore','orders-trash','parts-restore'])document.getElementById(id).hidden=who.role!=='owner';
   unGate();return true;
  }catch(e){banner(e.message);return false;}

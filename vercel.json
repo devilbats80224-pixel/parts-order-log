@@ -28,6 +28,10 @@
       "destination": "/api/gateway?__r=invites"
     },
     {
+      "source": "/api/invite-permission",
+      "destination": "/api/gateway?__r=invite-permission"
+    },
+    {
       "source": "/api/revoke",
       "destination": "/api/gateway?__r=revoke"
     },

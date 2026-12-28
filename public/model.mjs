@@ -305,11 +305,14 @@ function trashBatch(s,a,attribution){
   setOrders(s,rebuilt);s.removedOrders=trash.filter(x=>x.batchRemovalId!==a.removalId);
  }
 }
-function orderTrashOperation(s,a,role,numbers){
+function orderTrashOperation(s,a,role,numbers,boundOrderActor){
  checkRev(s,a);
- if(!['owner','local'].includes(role))throw Error('只有管理者可以操作已刪除訂單。');
- if(typeof a.actor!=='string'||!a.actor.trim()||a.actor.trim().length>80||/[\x00-\x1f\x7f]/u.test(a.actor))throw Error('請填寫有效的姓名或工號。');
- const attribution={actor:a.actor.trim(),actorKind:'self-reported',role};
+ const delegated=role==='member'&&(a.type==='batch-remove'||a.type==='row-remove'&&a.scope==='orders');
+ if(!['owner','local'].includes(role)&&!delegated)throw Error('只有管理者可以操作已刪除訂單。');
+ if(delegated&&Object.hasOwn(a,'actor'))throw Error('成員不得自行指定身分。');
+ const actor=delegated?boundOrderActor:a.actor,actorLimit=delegated?123:80;
+ if(typeof actor!=='string'||!actor.trim()||actor.trim().length>actorLimit||/[\x00-\x1f\x7f]/u.test(actor))throw Error(delegated?'成員尚未綁定姓名或工號及刪除權限。':'請填寫有效的姓名或工號。');
+ const attribution={actor:actor.trim(),actorKind:delegated?'invite-bound':'self-reported',role};
  const batch=a.type.startsWith('batch-'),removing=a.type.endsWith('-remove'),purging=a.type.endsWith('-purge');
  const trash=s.removedOrders??[];
  let rows,key;
@@ -813,14 +816,14 @@ function importCatalog(s,a){
  if(nodes.length||s.catalogClasses)s.catalogClasses=nodes;
 }
 
-export function save(s,a,{auditRole='local'}={}){
+export function save(s,a,{auditRole='local',boundOrderActor}={}){
  // Capture the current visible labels before a create/remove/restore can alter
  // the legacy projection. The existing ledger transaction persists them.
  const orderTrash=['batch-remove','batch-restore','batch-purge'].includes(a.type)||(a.scope==='orders'&&['row-remove','row-restore','row-purge'].includes(a.type));
  const preserveNumbers=a.type==='create'||orderTrash;
  const priorNumbers=preserveNumbers?Object.fromEntries(orderNumbersFor(s)):null;
  if(orderTrash){
-   orderTrashOperation(s,a,auditRole,priorNumbers);
+   orderTrashOperation(s,a,auditRole,priorNumbers,boundOrderActor);
  }else if(a.type==='catalog-import'){
    importCatalog(s,a);
  }else if(a.type==='catalog-class'){
