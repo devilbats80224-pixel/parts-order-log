@@ -824,6 +824,12 @@ export function save(s,a,{auditRole='local',boundOrderActor}={}){
  const priorNumbers=preserveNumbers?Object.fromEntries(orderNumbersFor(s)):null;
  if(orderTrash){
    orderTrashOperation(s,a,auditRole,priorNumbers,boundOrderActor);
+ }else if(a.type==='row-purge'&&a.scope==='parts'){
+   if(!['owner','local'].includes(auditRole))throw Error('只有管理者可以永久刪除料件。');
+   checkKeys(a,['type','scope','id','baseRevision','confirmPermanent']);checkRev(s,a);
+   if(a.confirmPermanent!==true)throw Error('請再次確認永久刪除。');
+   if(s.parts.some(x=>x.id===a.id)||!(s.removedParts??[]).some(x=>x.record.id===a.id))throw Error('找不到已刪除的料件。');
+   s.removedParts=s.removedParts.filter(x=>x.record.id!==a.id);
  }else if(a.type==='catalog-import'){
    importCatalog(s,a);
  }else if(a.type==='catalog-class'){
