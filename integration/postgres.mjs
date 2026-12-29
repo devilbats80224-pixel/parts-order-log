@@ -126,8 +126,8 @@ const run=async()=>{
  const extra=await req('state',{type:'part',machine:'SYN-PURGE',name:'SYN-PURGE-MASTER',vendor:'SYN-PURGE-V',internal:'SYN-PURGE-I',price:'1'},owner);
  assert.equal(extra.status,200);let catalogState=await extra.json();const discard=catalogState.parts.find(x=>x.vendor==='SYN-PURGE-V'),discardPhoto='part-photo/'+discard.id;
  assert.equal((await req(discardPhoto,{data},owner)).status,200);
- const archivePart=await req('state',{type:'row-remove',scope:'parts',id:discard.id,baseRevision:catalogState.revision},owner);
- assert.equal(archivePart.status,200);catalogState=await archivePart.json();
+ const archiveDiscard=await req('state',{type:'row-remove',scope:'parts',id:discard.id,baseRevision:catalogState.revision},owner);
+ assert.equal(archiveDiscard.status,200);catalogState=await archiveDiscard.json();
  const purgePart={type:'row-purge',scope:'parts',id:discard.id,baseRevision:catalogState.revision,confirmPermanent:true};
  assert.equal((await req('state',purgePart)).status,401);
  assert.equal((await req('state',purgePart,member)).status,403);
