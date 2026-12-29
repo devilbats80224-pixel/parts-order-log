@@ -2965,5 +2965,130 @@
     "run": "52455399404",
     "artifact": "parts-daily-workspace",
     "visualReview": "six actual full-context captures on Chromium/WebKit; red outline matches new control"
+  },
+  "catalogTrashGuide": {
+    "artifact": {
+      "runId": 52485212456,
+      "artifactId": 18130520217,
+      "sha256": "19ed640cdda8a60436bbf54ad551057d3a6b12b5f147f74a9108ab455d970153"
+    },
+    "sourceCapture": {
+      "schema": "parts-catalog-purge-v1",
+      "source": {
+        "index.html": "d24b88fd66ad097ba9118de9e008526c53f216ce88742d036e8093c441112277",
+        "app.mjs": "c91f2796a1e9c3282a49006722c6146ff568989a40079dd1c1a64f51a0ac999c",
+        "model.mjs": "748b3669c4069a47967051fa3b5fb1ca23a8f00164cfd239c5c9f0e617261d6f",
+        "style.css": "dbbb22c5da775e217b285311a70c9fc9d84b1bab55cd334fb9c5f676f5eec976"
+      },
+      "commit": "ef1d0c0293e5211a5c3e4abed444c095701677c5",
+      "syntheticOnly": true,
+      "productionWrites": false,
+      "actualRestoreControl": true,
+      "secondConfirmationCancellationPreserved": true,
+      "actualMasterPurgeAndReload": true,
+      "orderUnchanged": true,
+      "captures": [
+        {
+          "name": "catalog-purge-desktop.png",
+          "sha256": "1a879ff81aff2a7009e2d09fccd6406ca73176f41d0c10974645e5e63024c020",
+          "bytes": 109963,
+          "dimensions": [
+            1280,
+            900
+          ],
+          "controls": [
+            {
+              "x": 246,
+              "y": 537.421875,
+              "width": 204,
+              "height": 41.1875,
+              "role": "restore"
+            },
+            {
+              "x": 458,
+              "y": 537.421875,
+              "width": 92,
+              "height": 41.1875,
+              "role": "purge"
+            }
+          ]
+        },
+        {
+          "name": "catalog-purge-mobile.png",
+          "sha256": "780d9c7af0ef6b08655b4535daae8d4a379a3ee0c72a67eeb537af0cf1089689",
+          "bytes": 63910,
+          "dimensions": [
+            390,
+            664
+          ],
+          "controls": [
+            {
+              "x": 33,
+              "y": 416.359375,
+              "width": 204,
+              "height": 41.1875,
+              "role": "restore"
+            },
+            {
+              "x": 245,
+              "y": 416.359375,
+              "width": 92,
+              "height": 41.1875,
+              "role": "purge"
+            }
+          ]
+        }
+      ]
+    },
+    "captures": [
+      {
+        "name": "catalog-purge-desktop.png",
+        "sha256": "1a879ff81aff2a7009e2d09fccd6406ca73176f41d0c10974645e5e63024c020",
+        "bytes": 109963,
+        "dimensions": [
+          1280,
+          900
+        ],
+        "cssWidth": 1280,
+        "frames": [
+          [
+            246,
+            537.421875,
+            204,
+            41.1875
+          ],
+          [
+            458,
+            537.421875,
+            92,
+            41.1875
+          ]
+        ]
+      },
+      {
+        "name": "catalog-purge-mobile.png",
+        "sha256": "780d9c7af0ef6b08655b4535daae8d4a379a3ee0c72a67eeb537af0cf1089689",
+        "bytes": 63910,
+        "dimensions": [
+          390,
+          664
+        ],
+        "cssWidth": 390,
+        "frames": [
+          [
+            33,
+            416.359375,
+            204,
+            41.1875
+          ],
+          [
+            245,
+            416.359375,
+            92,
+            41.1875
+          ]
+        ]
+      }
+    ]
   }
 }
