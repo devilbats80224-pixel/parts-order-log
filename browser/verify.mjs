@@ -48,7 +48,7 @@ try{
   await p.getByText('欄位順序已儲存。',{exact:true}).waitFor();
  };
  await page.goto(base);
- await page.getByRole('button',{name:'＋ 新增欄位'}).click();
+ await page.getByRole('button',{name:'欄位設定'}).click();
  await page.getByLabel('新欄位名稱').fill('請購人');
  await page.getByRole('button',{name:'加入欄位'}).click();
  await page.getByText('已加入自訂欄位。').waitFor();
@@ -121,7 +121,7 @@ try{
  await order.and(page.locator('.received')).waitFor();
  await other.reload();
  await other.locator('#orders tbody tr.received').getByText('2027-01-05').waitFor();
- await page.getByRole('button',{name:'＋ 新增欄位'}).click();
+ await page.getByRole('button',{name:'欄位設定'}).click();
  await page.getByLabel('新欄位名稱').fill('費用類別');
  await page.getByRole('button',{name:'加入欄位'}).click();
  await page.getByText('已加入自訂欄位。').waitFor();
@@ -187,7 +187,7 @@ try{
  await desktop.getByRole('button',{name:'移除欄位',exact:true}).click();
  await desktop.getByText('已移除欄位；可還原。',{exact:true}).waitFor();
  assert.equal(await desktop.locator('#orders thead').getByText('申請同仁',{exact:true}).count(),0);
- await desktop.getByRole('button',{name:'還原',exact:true}).click();
+ await desktop.getByRole('button',{name:'欄位設定',exact:true}).click();
  await desktop.getByRole('button',{name:'還原欄位：申請同仁',exact:true}).click();
  await desktop.locator('#orders thead').getByText('申請同仁',{exact:true}).waitFor();
  await desktop.locator('#orders-controls').getByRole('button',{name:'關閉',exact:true}).click();
@@ -196,7 +196,7 @@ try{
  await desktop.getByRole('button',{name:'隱藏欄位'}).click();
  await desktop.getByText('已隱藏欄位；資料不受影響。',{exact:true}).waitFor();
  assert.equal(await desktop.locator('#orders [data-column-head="internal"]').count(),0);
- await desktop.getByRole('button',{name:'還原',exact:true}).click();
+ await desktop.getByRole('button',{name:'欄位設定',exact:true}).click();
  await desktop.getByRole('button',{name:'顯示欄位：台積料號',exact:true}).click();
  await desktop.locator('#orders [data-column-head="internal"]').waitFor();
  await page.reload();
@@ -225,7 +225,7 @@ try{
  assert.equal(await page.locator('#parts [data-part-id]').count(),3);
  assert.equal(await page.locator('#parts .table-wrap').evaluate(e=>e.scrollWidth>e.clientWidth),true);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await page.getByRole('button',{name:'＋ 新增欄位'}).click();
+ await page.getByRole('button',{name:'欄位設定'}).click();
  await page.getByLabel('新欄位名稱').fill('保存位置');
  await page.getByRole('button',{name:'加入欄位'}).click();
  await page.getByText('已加入自訂欄位。').waitFor();

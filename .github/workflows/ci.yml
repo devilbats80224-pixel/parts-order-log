@@ -28,6 +28,27 @@ jobs:
             exit 1
           }
       - run: npx playwright install --with-deps chromium webkit
+      - name: Exact former and candidate daily workspace UI
+        shell: bash
+        run: |
+          set -eo pipefail
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            git fetch --depth=1 origin 54c86eb22be36c7db937bc4fc64870fc784ea5a7
+            git show FETCH_HEAD:public/index.html > "$RUNNER_TEMP/parts-old-workspace.html"
+            export PARTS_OLD_WORKSPACE="$RUNNER_TEMP/parts-old-workspace.html"
+          fi
+          PARTS_DAILY_CAPTURE_DIR="$RUNNER_TEMP/parts-daily-workspace" node browser/daily-workspace-ui.mjs 2>&1 | tee /tmp/parts-daily-workspace.log || {
+            printf 'Expected desktop/mobile former five actions RED, new four actions GREEN, field write and catalog search/recycle verified; first failure:\n' >> "$GITHUB_STEP_SUMMARY"
+            head -60 /tmp/parts-daily-workspace.log >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Retain actual simplified workspace screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: parts-daily-workspace
+          path: ${{ runner.temp }}/parts-daily-workspace
+          if-no-files-found: error
+          retention-days: 2
       - name: Reproduce old inline machine edit in the published #17 bundle
         if: github.event_name == 'pull_request' && github.head_ref == 'fix/edit-catalog-machine-list-inline'
         shell: bash

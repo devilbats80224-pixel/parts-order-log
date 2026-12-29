@@ -131,7 +131,7 @@ export async function sharingGate(){
    if(person)heading().append(node('span','管理者綁定：'+person,{class:'hint'}));
   }
 
-  for(const id of ['field-button','part-field-button','orders-restore','orders-trash','parts-restore'])document.getElementById(id).hidden=who.role!=='owner';
+  for(const id of ['field-button','part-field-button','orders-trash','parts-restore'])document.getElementById(id).hidden=who.role!=='owner';
   unGate();return true;
  }catch(e){banner(e.message);return false;}
 }
