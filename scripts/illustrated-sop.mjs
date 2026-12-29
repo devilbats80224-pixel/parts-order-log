@@ -50,6 +50,11 @@ export function verifyMemberGuideReceipt(r){
  for(const q of m.captures){const v=originals.get(q.name),[w,h]=q.dimensions;if(!v||q.sha256!==v.sha256||q.bytes!==v.bytes||q.cssWidth!==v.cssWidth||JSON.stringify(q.dimensions)!==JSON.stringify(v.dimensions)||!q.frames.length||q.frames.some(([x,y,a,b])=>![x,y,a,b].every(Number.isFinite)||x<0||y<0||a<=0||b<=0||x+a>w||y+b>h))throw Error('Member guide actual pixel or annotation mismatch');}
  return m;
 }
+export function verifyDailyGuideReceipt(r){
+ const d=r.dailyGuide;if(!d||H(JSON.stringify(d))!=='ae5790c16f0dda2875cddb44edc75f4b8859b7f58de3531bac0dc273b397512c'||d.schema!=='parts-daily-guide-v1'||d.syntheticOnly!==true||d.productionWrites!==false||d.physicalPhone!==false)throw Error('Exact daily workspace guide receipt mismatch');
+ const expected=['01-add-desktop.png','01-add-mobile.png','02-new-desktop.png','02-new-mobile.png','08-column-desktop.png','08-column-mobile.png'];if(JSON.stringify(d.captures.map(q=>q.name).sort())!==JSON.stringify(expected))throw Error('Exact daily workspace guide capture names mismatch');
+ return d;
+}
 function frameCSS(prefix,q,i,j){
  const [w,h]=q.dimensions,[x,y,a,b]=q.frames[j],pct=(v,d)=>(100*v/d).toFixed(8)+'%';
  return '.frame-'+prefix+'-'+i+'-'+j+'{left:'+pct(x,w)+';top:'+pct(y,h)+';width:'+pct(a,w)+';height:'+pct(b,h)+'}';
@@ -70,6 +75,7 @@ export async function guideContents(source,appFiles){
  const intent=verifyIntentReauditReceipt(r);for(const q of intent.captures)currentRows.set(q.name,q);
  const trash=verifyOrderTrashGuideReceipt(r);for(const q of trash.captures)currentRows.set(q.name,q);
  const member=verifyMemberGuideReceipt(r);for(const q of member.captures)currentRows.set(q.name,q);
+ const daily=verifyDailyGuideReceipt(r);for(const q of daily.captures)currentRows.set(q.name,q);
  const files=new Map();for(const name of guideFiles){const b=await readFile(new URL(name.slice(4),source));if(name.endsWith('.png')){const q=currentRows.get(name.split('/').at(-1)),dim=q?.dimensions;if(!q||q.bytes!==b.length||q.sha256!==H(b)||b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||b.readUInt32BE(16)!==dim[0]||b.readUInt32BE(20)!==dim[1]||JSON.stringify(q.dimensions)!==JSON.stringify(dim))throw Error('Guide screenshot mismatch: '+name);}files.set(name,b);}
  const html=files.get('sop/index.html').toString();if(!html.includes('data-guide-state="verified-actual-existing-template"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...ALL_NAMES].sort()))throw Error('Guide HTML image refs mismatch');
  if((html.match(/class="operation-context/g)||[] ).length!==30||(html.match(/<figcaption>手機操作：/g)||[] ).length!==15||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==22)throw Error('Readable desktop crop and mobile heading required');
