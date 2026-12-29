@@ -466,9 +466,19 @@ function gridOptions(scope,kind,id){
  const closePanel=()=>{holder.innerHTML='';holder.hidden=true;};
  holder.hidden=false;
  if(kind==='add'){
-  holder.innerHTML='<form class="grid-controls">'+input('新欄位名稱','label','','required maxlength="30"')+
-   '<button type="submit" class="primary">加入欄位</button><button type="button" data-grid-close>取消</button></form>';
+  const fields=state.removedFields?.[scope]??[],hidden=hiddenColumns(state,scope);
+  const restore=(kind,id,title)=>'<button type="button" data-grid-restore="'+kind+'" data-grid-id="'+esc(id)+'">'+esc(title)+'</button>';
+  holder.innerHTML='<section class="grid-controls field-settings" aria-label="欄位設定"><form>'+input('新欄位名稱','label','','required maxlength="30"')+
+   '<button type="submit" class="primary">加入欄位</button></form>'+
+   (fields.length||hidden.length?'<div class="restore-controls"><span>已移除或隱藏的欄位</span>'+
+    fields.map(r=>restore('field',r.field.id,'還原欄位：'+(r.column?.label??r.field.label))).join('')+
+    hidden.map(id=>restore('hidden',id,'顯示欄位：'+(all.find(x=>x.id===id)?.label??id))).join('')+'</div>':'')+
+   '<button type="button" data-grid-close>關閉</button></section>';
   holder.querySelector('form').onsubmit=e=>{e.preventDefault();mutate({type:'field',scope,label:e.target.elements.label.value},()=>{closePanel();msg('已加入自訂欄位。');});};
+  holder.querySelectorAll('[data-grid-restore]').forEach(b=>b.onclick=()=>{
+   const id=b.dataset.gridId,baseRevision=state.revision;
+   mutate(b.dataset.gridRestore==='field'?{type:'field-restore',scope,id,baseRevision}:{type:'column-visibility',scope,id,baseRevision,hidden:false},()=>{gridOptions(scope,'add');msg('已還原。');});
+  });
  }else if(kind==='edit'){
   const c=all.find(x=>x.id===id);if(!c){closePanel();return;}
   const custom=customFields(state,scope).some(x=>x.id===id),baseRevision=state.revision;
@@ -479,15 +489,15 @@ function gridOptions(scope,kind,id){
    mutate({type:'column-layout',scope,expected:all,columns:all.map(x=>x.id===id?{...x,label}:x)},()=>{closePanel();msg('欄位名稱已儲存。');});
   };
   holder.querySelector('[data-grid-remove]').onclick=()=>{
-   if(custom&&!window.confirm('要移除這個自訂欄位嗎？原有資料會保留，可在「還原」找回。'))return;
+   if(custom&&!window.confirm('要移除這個自訂欄位嗎？原有資料會保留，可在「欄位設定」找回。'))return;
    mutate(custom?{type:'field-remove',scope,id,baseRevision}:{type:'column-visibility',scope,id,hidden:true,baseRevision},
     ()=>{closePanel();msg(custom?'已移除欄位；可還原。':'已隱藏欄位；資料不受影響。');});
   };
  }else{
   const records=scope==='orders'?[]:state.removedParts??[];
-  const fields=state.removedFields?.[scope]??[],hidden=hiddenColumns(state,scope);
+  const fields=[],hidden=[];
   const restore=(kind,id,title)=>'<button type="button" data-grid-restore="'+kind+'" data-grid-id="'+esc(id)+'">'+esc(title)+'</button>';
-  holder.innerHTML='<div class="grid-controls restore-controls" aria-label="還原資料"><span>還原資料</span>'+
+  holder.innerHTML='<div class="grid-controls restore-controls" aria-label="已刪除料件"><span>已刪除料件</span>'+
    (records.length||fields.length||hidden.length?'':'<span class="hint">沒有可還原的項目。</span>')+
    records.map(r=>restore('row',r.record.id,'還原列：'+r.record.name)).join('')+
    fields.map(r=>restore('field',r.field.id,'還原欄位：'+(r.column?.label??r.field.label))).join('')+
@@ -701,9 +711,7 @@ function editPartLinks(id){
 }
 function hasOrderFilters(){return !!($('order-from').value||$('order-to').value||$('search').value.trim()||selectedOrderStatus!=='all');}
 function render(){
- const openCount=state.orders.filter(o=>!o.received).length;
  $('catalog-import-button').hidden=!owner();
- $('counts').innerHTML=[['訂單筆數',state.orders.length],['待到料',openCount],['已到料',state.orders.length-openCount],['料號庫',state.parts.length]].map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('');
  $('machine-list').innerHTML=[...new Set(state.parts.flatMap(p=>[p.machine,...catalogMachineLabels(state,p)]).concat(state.orders.map(o=>o.machine)).filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('');
  $('machine-model-list').innerHTML=[...new Set([...catalogClasses(state).filter(c=>c.kind==='model').map(c=>c.label),...state.orders.map(o=>o.machineModel),...state.parts.map(p=>p.machineModel)].filter(Boolean))].map(x=>'<option value="'+esc(x)+'">').join('');
  const codes=new Map();
@@ -880,7 +888,6 @@ $('new-top').onclick=()=>state&&begin();
 $('part-button').onclick=()=>state&&addPartRow();
 $('field-button').onclick=()=>state&&gridOptions('orders','add');
 $('part-field-button').onclick=()=>state&&gridOptions('parts','add');
-$('orders-restore').onclick=()=>state&&gridOptions('orders','restore');
 $('orders-trash').onclick=orderTrashPanel;
 $('parts-restore').onclick=()=>state&&gridOptions('parts','restore');
 const openMaterial=async(batchId='')=>{
@@ -955,7 +962,7 @@ for(const scope of ['orders','parts']){
   if(b.dataset.use){begin(activeParts(state).find(x=>x.id===b.dataset.use));return;}
   if(b.dataset.removeRecord&&(scope==='orders'?orderRemoveAllowed():owner())){
    const row=getRows(scope).find(x=>x.id===b.dataset.removeRecord);
-   if(!row||!window.confirm('移除這一列？'+(scope==='orders'&&!owner()?'可請管理者還原。':'可在「'+(scope==='orders'?'已刪除訂單':'還原')+'」找回。')+'不會永久刪除。'))return;
+   if(!row||!window.confirm('移除這一列？'+(scope==='orders'&&!owner()?'可請管理者還原。':'可在「'+(scope==='orders'?'已刪除訂單':'已刪除料件')+'」找回。')+'不會永久刪除。'))return;
    const actor=scope==='orders'&&owner()?orderActor():null;if(scope==='orders'&&owner()&&!actor)return;
    mutate({type:'row-remove',scope,id:row.id,version:row.version,baseRevision:state.revision,...(actor?{actor}:{})},()=>msg(scope==='orders'&&!owner()?'已移除一列，可請管理者還原。':'已移除一列，可還原。'));
   }

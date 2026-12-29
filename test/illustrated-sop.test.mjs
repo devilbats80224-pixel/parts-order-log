@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
-import {guideContents,guideFiles,verifySupplementalReceipt,verifyCurrentGuideReceipt,verifyIntentReauditReceipt,verifyOrderTrashGuideReceipt,verifyMemberGuideReceipt} from '../scripts/illustrated-sop.mjs';import {app} from '../server.mjs';
+import {guideContents,guideFiles,verifySupplementalReceipt,verifyCurrentGuideReceipt,verifyIntentReauditReceipt,verifyOrderTrashGuideReceipt,verifyMemberGuideReceipt,verifyDailyGuideReceipt} from '../scripts/illustrated-sop.mjs';import {app} from '../server.mjs';
 test('actual packaged existing-template guide is public static only, no versioned duplicate, exact PNG type and bytes',async()=>{
  const src=new URL('../illustrated-sop/',import.meta.url),dist=new URL('../dist/',import.meta.url);
  const appFiles=new Map(await Promise.all(['index.html','app.mjs','model.mjs','style.css'].map(async p=>[p,await readFile(new URL('../public/'+p,import.meta.url))])));
@@ -14,6 +14,7 @@ test('actual packaged existing-template guide is public static only, no versione
  assert.doesNotMatch(trashSection,/未保存獨立圖片/);assert.match(trashSection,/成員管理/);
  const badTrash=structuredClone(receipt);badTrash.orderTrashGuide.captures[0].frames[0][0]++;
  assert.throws(()=>verifyOrderTrashGuideReceipt(badTrash),/Exact hosted order trash receipt mismatch/);
+ const daily=verifyDailyGuideReceipt(receipt);assert.equal(daily.captures.length,6);const badDaily=structuredClone(receipt);badDaily.dailyGuide.captures[0].sha256="0".repeat(64);assert.throws(()=>verifyDailyGuideReceipt(badDaily),/Exact daily workspace guide receipt mismatch/);
  const member=verifyMemberGuideReceipt(receipt);assert.equal(member.captures.length,4);assert.equal(member.sourceCapture.captures.length,6);
  const memberSection=html.match(/<section class="step" id="12-members">.*?<\/section>/s)[0];for(const q of member.captures)assert.ok(memberSection.includes('images/'+q.name));
  assert.doesNotMatch(memberSection,/member-permission-desktop\.png/);assert.match(memberSection,/沒有操作正式訂單/);

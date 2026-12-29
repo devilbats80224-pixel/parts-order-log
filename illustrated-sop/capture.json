@@ -2828,5 +2828,142 @@
         "mode": "mobile"
       }
     ]
+  },
+  "dailyGuide": {
+    "schema": "parts-daily-guide-v1",
+    "syntheticOnly": true,
+    "physicalPhone": false,
+    "productionWrites": false,
+    "commit": "a88fe73e2371cfdd3cc573b99bd24d54a042d9db",
+    "source": {
+      "index.html": "d24b88fd66ad097ba9118de9e008526c53f216ce88742d036e8093c441112277",
+      "app.mjs": "b3bb7c618ed54ca040d2f458aae2d85879dbd64f5c910e6bb47cb0987e29eb14",
+      "style.css": "dbbb22c5da775e217b285311a70c9fc9d84b1bab55cd334fb9c5f676f5eec976"
+    },
+    "captures": [
+      {
+        "name": "02-new-desktop.png",
+        "sha256": "9155ea5c5b301d4f023cc50ab094410ba944d62bfdc7aff83a4b9014bb0a6e6a",
+        "bytes": 63952,
+        "dimensions": [
+          1280,
+          800
+        ],
+        "mode": "desktop",
+        "controls": [
+          {
+            "x": 1029.421875,
+            "y": 64.703125,
+            "width": 113.578125,
+            "height": 42
+          }
+        ],
+        "cssWidth": 1280,
+        "frames": []
+      },
+      {
+        "name": "08-column-desktop.png",
+        "sha256": "f9f224314a89c4a36df6db76eeccf1c423f158fe83ffff902931cf27658b88db",
+        "bytes": 70784,
+        "dimensions": [
+          1280,
+          800
+        ],
+        "mode": "desktop",
+        "controls": [
+          {
+            "x": 147,
+            "y": 434.234375,
+            "width": 918,
+            "height": 66.625
+          }
+        ],
+        "cssWidth": 1280,
+        "frames": []
+      },
+      {
+        "name": "01-add-desktop.png",
+        "sha256": "21241f8e6ed581beff3faf887f6bcde4e58c3a6bb1bd1c119495e967682f1752",
+        "bytes": 107469,
+        "dimensions": [
+          1280,
+          800
+        ],
+        "mode": "desktop",
+        "controls": [
+          {
+            "x": 1029.421875,
+            "y": 331.234375,
+            "width": 113.578125,
+            "height": 42
+          }
+        ],
+        "cssWidth": 1280,
+        "frames": []
+      },
+      {
+        "name": "02-new-mobile.png",
+        "sha256": "c740af4812398baf5fde22ae014dab0b4bbff4d376261b3d6cbf0a83e73ae877",
+        "bytes": 67392,
+        "dimensions": [
+          390,
+          844
+        ],
+        "mode": "mobile",
+        "controls": [
+          {
+            "x": 290.125,
+            "y": 32,
+            "width": 87.875,
+            "height": 42
+          }
+        ],
+        "cssWidth": 390,
+        "frames": []
+      },
+      {
+        "name": "08-column-mobile.png",
+        "sha256": "186dd170e381e23719ed4eda1e49b0dd5a597eeccfa37a0391ab3ed7aedeba95",
+        "bytes": 75504,
+        "dimensions": [
+          390,
+          844
+        ],
+        "mode": "mobile",
+        "controls": [
+          {
+            "x": 22,
+            "y": 557.609375,
+            "width": 346,
+            "height": 66.625
+          }
+        ],
+        "cssWidth": 390,
+        "frames": []
+      },
+      {
+        "name": "01-add-mobile.png",
+        "sha256": "9e78602af62b84ac8e0dab9b948697e15a39bb1c11aac72404a31b6cd66e5bf3",
+        "bytes": 79554,
+        "dimensions": [
+          390,
+          844
+        ],
+        "mode": "mobile",
+        "controls": [
+          {
+            "x": 130,
+            "y": 436.984375,
+            "width": 113.578125,
+            "height": 42
+          }
+        ],
+        "cssWidth": 390,
+        "frames": []
+      }
+    ],
+    "run": "52455399404",
+    "artifact": "parts-daily-workspace",
+    "visualReview": "six actual full-context captures on Chromium/WebKit; red outline matches new control"
   }
 }

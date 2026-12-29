@@ -121,3 +121,11 @@ dialog{width:min(640px,calc(100vw - 20px));max-height:90dvh;border:1px solid var
 .member-profile-form .member-delete-permission{display:flex;align-items:center;gap:8px;white-space:normal}
 .member-delete-permission input{width:auto;flex:none}
 dialog[aria-label="成員管理"] .item-foot span,.shared-mast>.hint{min-width:0;overflow-wrap:anywhere}
+
+/* Daily workspace: actions are direct, not duplicate summary/status blocks. */
+.tabs{margin:14px 0 12px}
+.field-settings{align-items:flex-end;gap:8px}
+.field-settings form{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;flex:1}
+.field-settings form label{flex:1;min-width:140px}
+.field-settings .restore-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-basis:100%}
+@media(max-width:520px){.field-settings{align-items:stretch}.field-settings form{flex-basis:100%}}

@@ -122,7 +122,8 @@ try{
  await idle.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
  await idle.getByRole('button',{name:'重新載入新版',exact:true}).waitFor();
  await idle.getByRole('button',{name:'重新載入新版',exact:true}).tap();
- await idle.getByText('網頁版本 '+current.slice(0,10),{exact:true}).waitFor();
+ await idle.waitForFunction(expected=>document.documentElement.dataset.webRelease===expected,current);
+  assert.equal(await idle.locator('#shown-release').textContent(),'網頁版本 '+current.slice(0,10));assert.equal(await idle.locator('#shown-release').isVisible(),false);
  await expectRelease(idle,current);
  // The stable unversioned direct asset roots and older bookmarked entry stay reachable.
  for(const path of ['/index.html','/app.mjs','/model.mjs','/style.css'])assert.equal((await fetch(base+path)).status,200);
@@ -134,7 +135,8 @@ try{
   assert.equal(await existing.locator('script[type=module]').getAttribute('src'),'/app.mjs');
   active=dist;
   await existing.goto(base+'/?v='+current);
-  await existing.getByText('網頁版本 '+current.slice(0,10),{exact:true}).waitFor();
+  await existing.waitForFunction(expected=>document.documentElement.dataset.webRelease===expected,current);
+  assert.equal(await existing.locator('#shown-release').textContent(),'網頁版本 '+current.slice(0,10));assert.equal(await existing.locator('#shown-release').isVisible(),false);
   assert.ok((await existing.locator('script[type=module]').getAttribute('src')).includes('/_build/'+current+'/'));
   assert.equal((await ctx.cookies(base)).find(c=>c.name==='release-fixture-session').value,'stay');
   console.log('Prior exact unversioned #18 document migrated to content-pinned entry on new navigation.');
