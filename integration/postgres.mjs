@@ -122,6 +122,21 @@ const run=async()=>{
  assert.equal((await erase(owner)).status,200);
  assert.equal((await req(route,undefined,member)).status,404);
  assert.deepEqual(await (await req('state',undefined,owner)).json(),beforePicture,'image edits must not mutate order history or ledger revision');
+ // Dedicated catalog purge test uses an unreferenced synthetic master and photo.
+ const extra=await req('state',{type:'part',machine:'SYN-PURGE',name:'SYN-PURGE-MASTER',vendor:'SYN-PURGE-V',internal:'SYN-PURGE-I',price:'1'},owner);
+ assert.equal(extra.status,200);let catalogState=await extra.json();const discard=catalogState.parts.find(x=>x.vendor==='SYN-PURGE-V'),discardPhoto='part-photo/'+discard.id;
+ assert.equal((await req(discardPhoto,{data},owner)).status,200);
+ const archiveDiscard=await req('state',{type:'row-remove',scope:'parts',id:discard.id,baseRevision:catalogState.revision},owner);
+ assert.equal(archiveDiscard.status,200);catalogState=await archiveDiscard.json();
+ const purgePart={type:'row-purge',scope:'parts',id:discard.id,baseRevision:catalogState.revision,confirmPermanent:true};
+ assert.equal((await req('state',purgePart)).status,401);
+ assert.equal((await req('state',purgePart,member)).status,403);
+ assert.equal((await req('state',{...purgePart,confirmPermanent:false},owner)).status,422);
+ const erased=await req('state',purgePart,owner);assert.equal(erased.status,200);const afterPurge=await erased.json();
+ assert.ok(!afterPurge.removedParts.some(x=>x.record.id===discard.id));
+ assert.deepEqual(afterPurge.orders,catalogState.orders);
+ assert.equal((await admin.query('SELECT part_id FROM parts_orders.part_photos WHERE part_id=$1',[discard.id])).rowCount,0);
+ assert.equal((await req('state',{type:'row-restore',scope:'parts',id:discard.id,baseRevision:afterPurge.revision},owner)).status,422);
  const edits=await Promise.all([req('state',{...order,type:'edit',po:'PO-CONCURRENT-A'},owner),req('state',{...order,type:'edit',po:'PO-CONCURRENT-B'},member)]);
  assert.deepEqual(edits.map(x=>x.status).sort(),[200,409]);
  const edited=(await (await req('state',undefined,owner)).json()).orders.find(o=>o.id===order.id);

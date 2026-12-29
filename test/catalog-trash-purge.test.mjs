@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fresh,save} from '../public/model.mjs';
+test('catalog trash permanently removes only specified archived master without modifying previous orders',()=>{
+ const s=fresh(),id='sample-a';
+ save(s,{type:'create',rows:[{partId:id,qty:1}]});
+ const orders=structuredClone(s.orders);
+ const act=(a,role='owner')=>save(s,{scope:'parts',id,baseRevision:s.revision,...a},{auditRole:role});
+ assert.throws(()=>act({type:'row-purge',confirmPermanent:true}),/已刪除/);
+ act({type:'row-remove'});
+ const deleted=structuredClone(s);
+ assert.throws(()=>act({type:'row-purge',confirmPermanent:true},'member'),/管理者/);
+ assert.throws(()=>act({type:'row-purge'}),/確認/);
+ assert.throws(()=>act({type:'row-purge',baseRevision:s.revision-1,confirmPermanent:true}),/另一個人/);
+ assert.deepEqual(s,deleted);
+ act({type:'row-restore'});assert.ok(s.parts.some(x=>x.id===id));
+ act({type:'row-remove'});act({type:'row-purge',confirmPermanent:true});
+ assert.equal(s.parts.some(x=>x.id===id),false);assert.equal(s.removedParts.some(x=>x.record.id===id),false);assert.deepEqual(s.orders,orders);
+ assert.throws(()=>act({type:'row-restore'}),/找不到/);
+ assert.throws(()=>act({type:'row-purge',confirmPermanent:true}),/已刪除/);
+});

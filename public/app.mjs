@@ -499,9 +499,15 @@ function gridOptions(scope,kind,id){
   const restore=(kind,id,title)=>'<button type="button" data-grid-restore="'+kind+'" data-grid-id="'+esc(id)+'">'+esc(title)+'</button>';
   holder.innerHTML='<div class="grid-controls restore-controls" aria-label="已刪除料件"><span>已刪除料件</span>'+
    (records.length||fields.length||hidden.length?'':'<span class="hint">沒有可還原的項目。</span>')+
-   records.map(r=>restore('row',r.record.id,'還原列：'+r.record.name)).join('')+
+   records.map(r=>'<div class="trash-card"><strong>'+esc(r.record.name)+'</strong><p>'+esc(r.record.vendor??'')+' ｜ '+esc(r.record.internal??'')+'</p><div class="trash-actions">'+restore('row',r.record.id,'還原列：'+r.record.name)+'<button type="button" data-part-purge="'+esc(r.record.id)+'">永久刪除</button></div></div>').join('')+
    fields.map(r=>restore('field',r.field.id,'還原欄位：'+(r.column?.label??r.field.label))).join('')+
    hidden.map(id=>restore('hidden',id,'顯示欄位：'+(all.find(x=>x.id===id)?.label??id))).join('')+'<button type="button" data-grid-close>關閉</button></div>';
+  holder.querySelectorAll('[data-part-purge]').forEach(b=>b.onclick=()=>{
+   const id=b.dataset.partPurge,baseRevision=state.revision,record=records.find(x=>x.record.id===id)?.record;
+   if(!record||!window.confirm('永久刪除「'+record.name+'」的料號主檔？既有訂單及其關聯圖片會保留。')||
+    !window.confirm('確認永久刪除，這筆料件將無法還原？'))return;
+   mutate({type:'row-purge',scope:'parts',id,baseRevision,confirmPermanent:true},()=>{gridOptions(scope,'restore');msg('已永久刪除，無法還原。');});
+  });
   holder.querySelectorAll('[data-grid-restore]').forEach(b=>b.onclick=()=>{
    const id=b.dataset.gridId,baseRevision=state.revision,kind=b.dataset.gridRestore;
    const action=kind==='row'?{type:'row-restore',scope,id,baseRevision,version:records.find(x=>x.record.id===id)?.record.version}:

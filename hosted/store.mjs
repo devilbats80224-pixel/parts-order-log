@@ -162,6 +162,9 @@ export function store(pool,owner){
   write:(digest,a)=>tx(async c=>{
    const softDelete=a.type==='batch-remove'||a.type==='row-remove'&&a.scope==='orders';
    const ctx=await authContext(c,digest,!softDelete&&(structural.has(a.type)||(a.type==='catalog-links'&&Object.hasOwn(a,'machineNames'))||(a.type==='catalog-machines'&&Object.hasOwn(a,'newMachineModels'))));
+   const erasingPart=a.type==='row-purge'&&a.scope==='parts';
+   // Use the same ordering as photo writes: photo lock before ledger lock.
+   if(erasingPart)await c.query('SELECT pg_advisory_xact_lock(548108)');
    const role=ctx.role,old=await lockedLedger(c);
    let boundOrderActor;
    if(softDelete&&role==='member'){
@@ -176,6 +179,12 @@ export function store(pool,owner){
     throw new AccessError(/^(?:另一個人|訂單版本已變更)/.test(e.message)?409:422,e.message==='不支援這個操作。'?'不支援這個操作。':e.message);
    }
    await persistLedger(c,old,next);
+   // Preserve photos required by historical/current orders. Otherwise remove
+   // the unused master photo in this same transaction (optional pre-photo schema supported).
+   if(erasingPart&&!next.orders.some(o=>o.partId===a.id)&&!(next.removedOrders??[]).some(x=>x.record.partId===a.id)){
+    const table=(await c.query("SELECT to_regclass('parts_orders.part_photos') IS NOT NULL AS ready")).rows[0].ready;
+    if(table)await c.query('DELETE FROM parts_orders.part_photos WHERE part_id=$1',[a.id]);
+   }
    return memberView(next,role);
   })
  };

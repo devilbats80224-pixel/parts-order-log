@@ -6,7 +6,8 @@ const NAMES=Object.freeze(["actual-catalog-result-desktop.png","actual-catalog-m
 const REAUDIT_NAMES=Object.freeze(["02-new-desktop.png","02-new-mobile.png","02-order-desktop.png","02-order-mobile.png","04-export-desktop.png","04-export-mobile.png","08-column-desktop.png","08-column-mobile.png","09-class-desktop.png","09-class-mobile.png"]);
 const TRASH_NAMES=Object.freeze(['whole-order-desktop.png','whole-order-mobile.png','order-trash-visible-desktop.png','order-trash-visible-mobile.png','order-trash-purge-audit-desktop.png','order-trash-purge-audit-mobile.png']);
 const MEMBER_NAMES=Object.freeze(['member-invite-form-desktop.png','member-invite-form-mobile.png','member-bound-trash-desktop.png','member-bound-trash-mobile.png']);
-const ALL_NAMES=Object.freeze([...NAMES,...REAUDIT_NAMES,...TRASH_NAMES,...MEMBER_NAMES]);
+const CATALOG_TRASH_NAMES=Object.freeze(["catalog-purge-desktop.png","catalog-purge-mobile.png"]);
+const ALL_NAMES=Object.freeze([...NAMES,...REAUDIT_NAMES,...TRASH_NAMES,...MEMBER_NAMES,...CATALOG_TRASH_NAMES]);
 export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...ALL_NAMES.map(n=>'sop/images/'+n)]);
 const H=b=>createHash('sha256').update(b).digest('hex');
 export function verifyVisualCorrectionReceipt(r){
@@ -76,10 +77,12 @@ export async function guideContents(source,appFiles){
  const trash=verifyOrderTrashGuideReceipt(r);for(const q of trash.captures)currentRows.set(q.name,q);
  const member=verifyMemberGuideReceipt(r);for(const q of member.captures)currentRows.set(q.name,q);
  const daily=verifyDailyGuideReceipt(r);for(const q of daily.captures)currentRows.set(q.name,q);
+ const catalog=r.catalogTrashGuide;if(H(JSON.stringify(catalog??null))!=="d7ac1168cf7d4dd5ed15131e9dd9b0b8730470eb94ad29fb64f2431c29842f9b"||!catalog.sourceCapture.syntheticOnly||catalog.sourceCapture.productionWrites||!catalog.sourceCapture.actualMasterPurgeAndReload||!catalog.sourceCapture.secondConfirmationCancellationPreserved||!catalog.sourceCapture.orderUnchanged||JSON.stringify(catalog.captures.map(q=>q.name))!==JSON.stringify(CATALOG_TRASH_NAMES))throw Error("Exact catalog recycle receipt mismatch");for(const q of catalog.captures)currentRows.set(q.name,q);
  const files=new Map();for(const name of guideFiles){const b=await readFile(new URL(name.slice(4),source));if(name.endsWith('.png')){const q=currentRows.get(name.split('/').at(-1)),dim=q?.dimensions;if(!q||q.bytes!==b.length||q.sha256!==H(b)||b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||b.readUInt32BE(16)!==dim[0]||b.readUInt32BE(20)!==dim[1]||JSON.stringify(q.dimensions)!==JSON.stringify(dim))throw Error('Guide screenshot mismatch: '+name);}files.set(name,b);}
  const html=files.get('sop/index.html').toString();if(!html.includes('data-guide-state="verified-actual-existing-template"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...ALL_NAMES].sort()))throw Error('Guide HTML image refs mismatch');
- if((html.match(/class="operation-context/g)||[] ).length!==30||(html.match(/<figcaption>手機操作：/g)||[] ).length!==15||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==22)throw Error('Readable desktop crop and mobile heading required');
+ if((html.match(/class="operation-context/g)||[] ).length!==32||(html.match(/<figcaption>手機操作：/g)||[] ).length!==16||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||(html.match(/class="actual-red-frame /g)||[]).length!==26)throw Error('Readable desktop crop and mobile heading required');
  const css=files.get('sop/style.css').toString();
+ for(const [i,q] of catalog.captures.entries())for(const j of q.frames.keys())if(!css.includes(frameCSS("catalog-trash",q,i,j)))throw Error("Catalog trash annotation geometry mismatch");
  for(const [i,q] of trash.captures.entries())for(const j of q.frames.keys())if(!css.includes(frameCSS('trash',q,i,j)))throw Error('Order trash annotation geometry mismatch');
  for(const [i,q] of member.captures.entries())for(const j of q.frames.keys())if(!css.includes(frameCSS('member',q,i,j)))throw Error('Member annotation geometry mismatch');
  return files;
