@@ -93,6 +93,9 @@ for(const isMobile of ranges){
    const conflicted=page.waitForResponse(r=>r.url()===origin+'/api/state'&&r.request().method()==='POST');
    await page.locator('#catalog-confirm').click();
    assert.ok(!(await conflicted).ok(),'stale preview may not save');
+   // A response header may arrive before the async submit handler renders its body.
+   // Require the same visible conflict text after rendering, not an arbitrary delay.
+   await page.locator('#form-error').filter({hasText:'另一個人'}).waitFor({state:'visible'});
    assert.match(await page.locator('#form-error').textContent(),/另一個人/);
    assert.equal(await stale.locator('[data-catalog-choice]').inputValue(),'sample-a','preview remains available after conflict');
    assert.deepEqual(await get(),current,'no partial write after revision conflict');
