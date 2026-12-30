@@ -58,3 +58,5 @@ test('every real operation screenshot has on-image ordered action labels and adj
  }
  assert.equal(total,50);
 });
+
+test('red action annotations state actual operation purpose',async()=>{const redHTML=(await import('node:fs/promises')).readFile;const red=await redHTML(new URL('../illustrated-sop/index.html',import.meta.url),'utf8');assert.ok(red.includes(">1-2 建立未收錄料件<"));assert.ok(!red.includes(">1-2 點新增料件<"));});
