@@ -3374,5 +3374,550 @@
         ]
       }
     ]
+  },
+  "publicMissingOperations": {
+    "schema": "parts-public-manufacturer-isolated-actual-v1",
+    "sources": [
+      {
+        "schema": "actual-public-part-desktop-three-operation-v1",
+        "source": {
+          "public/index.html": "d24b88fd66ad097ba9118de9e008526c53f216ce88742d036e8093c441112277",
+          "public/app.mjs": "c91f2796a1e9c3282a49006722c6146ff568989a40079dd1c1a64f51a0ac999c",
+          "public/model.mjs": "748b3669c4069a47967051fa3b5fb1ca23a8f00164cfd239c5c9f0e617261d6f",
+          "public/style.css": "dbbb22c5da775e217b285311a70c9fc9d84b1bab55cd334fb9c5f676f5eec976"
+        },
+        "sourcePart": {
+          "id": "public-foamtec-ht5790s25",
+          "name": "MiraWIPES 高纖無塵布",
+          "vendor": "HT5790S-25",
+          "internal": "",
+          "cents": 0,
+          "machine": ""
+        },
+        "origin": "local-isolated-only",
+        "manufacturerSource": "Foamtec public AMAT Endura DeGas 3rd generation PM list (HT5790S-25 MiraWIPES)",
+        "originalSourceSHA": "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67",
+        "noProductionWrites": true,
+        "syntheticOrderForDemonstration": true,
+        "priceZeroNotQuotation": true,
+        "phase": "classification and links",
+        "checks": {
+          "actualEdit": true,
+          "actualNote": true
+        },
+        "captures": [
+          {
+            "name": "public-edit-entry-desktop.png",
+            "mode": "desktop",
+            "sha256": "9aa6ad071d22b77a18ae9072eee154b52ade9c23ade75eeffb6de715c48b31de",
+            "bytes": 95058,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "選取要更正的數量",
+                "x": 916.234375,
+                "y": 655.234375,
+                "width": 90.171875,
+                "height": 30
+              }
+            ]
+          },
+          {
+            "name": "public-edit-value-desktop.png",
+            "mode": "desktop",
+            "sha256": "8cf4235bb66270e07cae96a9c88eca4af2f977f49a0260f7614a03e9164bdaac",
+            "bytes": 98194,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "輸入更正數量",
+                "x": 916.234375,
+                "y": 676.859375,
+                "width": 137.5,
+                "height": 42
+              },
+              {
+                "text": "儲存這一列",
+                "x": 1058.734375,
+                "y": 682.859375,
+                "width": 46.25,
+                "height": 36
+              }
+            ]
+          },
+          {
+            "name": "public-edit-result-desktop.png",
+            "mode": "desktop",
+            "sha256": "d4d2de20c87380bd9b3371b3426f8df46629d49794e29a39c3e349e1a4fb65dc",
+            "bytes": 98190,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "確認更正後數量",
+                "x": 906.234375,
+                "y": 705.421875,
+                "width": 110.171875,
+                "height": 48
+              }
+            ]
+          },
+          {
+            "name": "public-note-entry-desktop.png",
+            "mode": "desktop",
+            "sha256": "951df5058bc42575de1b89076c260118e00a82fb91d57c82b57de39e3696e9c3",
+            "bytes": 98225,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "開啟整張單的備註",
+                "x": 232,
+                "y": 629.421875,
+                "width": 65.203125,
+                "height": 32
+              }
+            ]
+          },
+          {
+            "name": "public-note-value-desktop.png",
+            "mode": "desktop",
+            "sha256": "71c493e94a29756cb13e41ac11b487b34f6075a81bfc006a3819d755ca336377",
+            "bytes": 107773,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "輸入整張單交接備註",
+                "x": 242,
+                "y": 696.046875,
+                "width": 181,
+                "height": 36
+              },
+              {
+                "text": "儲存備註",
+                "x": 431,
+                "y": 690.046875,
+                "width": 92,
+                "height": 42
+              }
+            ]
+          },
+          {
+            "name": "public-note-result-desktop.png",
+            "mode": "desktop",
+            "sha256": "75f32b529979eae0d6c42ebfde9a81e9242e8891844acea8c36f5ad4b0759e30",
+            "bytes": 103333,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "整單備註已儲存",
+                "x": 232,
+                "y": 633.640625,
+                "width": 912.796875,
+                "height": 23.546875
+              }
+            ]
+          }
+        ],
+        "outward": 0
+      },
+      {
+        "schema": "actual-public-part-desktop-three-operation-v1",
+        "source": {
+          "public/index.html": "d24b88fd66ad097ba9118de9e008526c53f216ce88742d036e8093c441112277",
+          "public/app.mjs": "c91f2796a1e9c3282a49006722c6146ff568989a40079dd1c1a64f51a0ac999c",
+          "public/model.mjs": "748b3669c4069a47967051fa3b5fb1ca23a8f00164cfd239c5c9f0e617261d6f",
+          "public/style.css": "dbbb22c5da775e217b285311a70c9fc9d84b1bab55cd334fb9c5f676f5eec976"
+        },
+        "sourcePart": {
+          "id": "public-foamtec-ht5790s25",
+          "name": "MiraWIPES 高纖無塵布",
+          "vendor": "HT5790S-25",
+          "internal": "",
+          "cents": 0,
+          "machine": ""
+        },
+        "origin": "local-isolated-only",
+        "manufacturerSource": "Foamtec public AMAT Endura DeGas 3rd generation PM list (HT5790S-25 MiraWIPES)",
+        "originalSourceSHA": "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67",
+        "noProductionWrites": true,
+        "syntheticOrderForDemonstration": true,
+        "priceZeroNotQuotation": true,
+        "phase": "classification and links",
+        "checks": {
+          "categoryNames": [
+            "機台操作分類A0 筆料件　›",
+            "機台操作分類B0 筆料件　›"
+          ],
+          "actualAssociation": true,
+          "noDuplicate": true
+        },
+        "captures": [
+          {
+            "name": "public-link-entry-desktop.png",
+            "mode": "desktop",
+            "sha256": "0b91642f15594ebc48671e8feacbec583e03f3f7e092139836322561af3bd96e",
+            "bytes": 76913,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "將已存在的料號連結至此分類",
+                "x": 301,
+                "y": 435.234375,
+                "width": 124,
+                "height": 42
+              }
+            ]
+          },
+          {
+            "name": "public-link-select-desktop.png",
+            "mode": "desktop",
+            "sha256": "dcd0af24d517eb8addc0512fa3c7cd46ff8e739890902dbd7d32c8f120ac0d35",
+            "bytes": 84258,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "以實際料號搜尋",
+                "x": 417,
+                "y": 467.03125,
+                "width": 606,
+                "height": 42
+              },
+              {
+                "text": "選取既有料件",
+                "x": 417,
+                "y": 517.03125,
+                "width": 606,
+                "height": 42
+              }
+            ]
+          },
+          {
+            "name": "public-link-result-desktop.png",
+            "mode": "desktop",
+            "sha256": "2d456d0a37fd70cbe42c16d4bffe97e07f0a2198b7169cc190a2701d969a117d",
+            "bytes": 94161,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "已連結的同一料件",
+                "x": 218,
+                "y": 529.234375,
+                "width": 1004,
+                "height": 101
+              },
+              {
+                "text": "開啟適用機台關聯",
+                "x": 1098.890625,
+                "y": 535.234375,
+                "width": 111.84375,
+                "height": 36
+              }
+            ]
+          },
+          {
+            "name": "public-association-edit-desktop.png",
+            "mode": "desktop",
+            "sha256": "56cb6c5b3d790a7a7110961711e94f47d30c6a6d714cd3643fe5b22ccd8f16c1",
+            "bytes": 133412,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "輸入要關聯的多個機台名稱",
+                "x": 417,
+                "y": 490.921875,
+                "width": 606,
+                "height": 66
+              },
+              {
+                "text": "儲存適用關聯",
+                "x": 931,
+                "y": 718.953125,
+                "width": 92,
+                "height": 42
+              }
+            ]
+          },
+          {
+            "name": "public-association-result-desktop.png",
+            "mode": "desktop",
+            "sha256": "6607fc2e98e13d96ab17c3aac371fd4876a0e91d27726f35f806f07219208c23",
+            "bytes": 94939,
+            "dimensions": [
+              1440,
+              920
+            ],
+            "controls": [
+              {
+                "text": "原料號的適用關聯已寫入",
+                "x": 218,
+                "y": 529.234375,
+                "width": 1061.234375,
+                "height": 118
+              }
+            ]
+          }
+        ],
+        "outward": 0
+      }
+    ],
+    "captures": [
+      {
+        "name": "public-edit-entry-desktop.png",
+        "sha256": "9aa6ad071d22b77a18ae9072eee154b52ade9c23ade75eeffb6de715c48b31de",
+        "bytes": 95058,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            916.234375,
+            655.234375,
+            90.171875,
+            30
+          ]
+        ]
+      },
+      {
+        "name": "public-edit-value-desktop.png",
+        "sha256": "8cf4235bb66270e07cae96a9c88eca4af2f977f49a0260f7614a03e9164bdaac",
+        "bytes": 98194,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            916.234375,
+            676.859375,
+            137.5,
+            42
+          ],
+          [
+            1058.734375,
+            682.859375,
+            46.25,
+            36
+          ]
+        ]
+      },
+      {
+        "name": "public-edit-result-desktop.png",
+        "sha256": "d4d2de20c87380bd9b3371b3426f8df46629d49794e29a39c3e349e1a4fb65dc",
+        "bytes": 98190,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            906.234375,
+            705.421875,
+            110.171875,
+            48
+          ]
+        ]
+      },
+      {
+        "name": "public-note-entry-desktop.png",
+        "sha256": "951df5058bc42575de1b89076c260118e00a82fb91d57c82b57de39e3696e9c3",
+        "bytes": 98225,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            232,
+            629.421875,
+            65.203125,
+            32
+          ]
+        ]
+      },
+      {
+        "name": "public-note-value-desktop.png",
+        "sha256": "71c493e94a29756cb13e41ac11b487b34f6075a81bfc006a3819d755ca336377",
+        "bytes": 107773,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            242,
+            696.046875,
+            181,
+            36
+          ],
+          [
+            431,
+            690.046875,
+            92,
+            42
+          ]
+        ]
+      },
+      {
+        "name": "public-note-result-desktop.png",
+        "sha256": "75f32b529979eae0d6c42ebfde9a81e9242e8891844acea8c36f5ad4b0759e30",
+        "bytes": 103333,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            232,
+            633.640625,
+            912.796875,
+            23.546875
+          ]
+        ]
+      },
+      {
+        "name": "public-link-entry-desktop.png",
+        "sha256": "0b91642f15594ebc48671e8feacbec583e03f3f7e092139836322561af3bd96e",
+        "bytes": 76913,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            301,
+            435.234375,
+            124,
+            42
+          ]
+        ]
+      },
+      {
+        "name": "public-link-select-desktop.png",
+        "sha256": "dcd0af24d517eb8addc0512fa3c7cd46ff8e739890902dbd7d32c8f120ac0d35",
+        "bytes": 84258,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            417,
+            467.03125,
+            606,
+            42
+          ],
+          [
+            417,
+            517.03125,
+            606,
+            42
+          ]
+        ]
+      },
+      {
+        "name": "public-link-result-desktop.png",
+        "sha256": "2d456d0a37fd70cbe42c16d4bffe97e07f0a2198b7169cc190a2701d969a117d",
+        "bytes": 94161,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            217,
+            251,
+            1006,
+            40
+          ],
+          [
+            1098.890625,
+            535.234375,
+            111.84375,
+            36
+          ]
+        ]
+      },
+      {
+        "name": "public-association-edit-desktop.png",
+        "sha256": "56cb6c5b3d790a7a7110961711e94f47d30c6a6d714cd3643fe5b22ccd8f16c1",
+        "bytes": 133412,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            417,
+            490.921875,
+            606,
+            66
+          ],
+          [
+            931,
+            718.953125,
+            92,
+            42
+          ]
+        ]
+      },
+      {
+        "name": "public-association-result-desktop.png",
+        "sha256": "6607fc2e98e13d96ab17c3aac371fd4876a0e91d27726f35f806f07219208c23",
+        "bytes": 94939,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            344,
+            529,
+            167,
+            118
+          ]
+        ]
+      }
+    ]
   }
 }

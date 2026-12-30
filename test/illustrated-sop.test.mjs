@@ -4,8 +4,8 @@ import {guideContents,guideFiles,verifySupplementalReceipt,verifyCurrentGuideRec
 test('actual packaged existing-template guide is public static only, no versioned duplicate, exact PNG type and bytes',async()=>{
  const src=new URL('../illustrated-sop/',import.meta.url),dist=new URL('../dist/',import.meta.url);
  const appFiles=new Map(await Promise.all(['index.html','app.mjs','model.mjs','style.css'].map(async p=>[p,await readFile(new URL('../public/'+p,import.meta.url))])));
- const files=await guideContents(src,appFiles);assert.equal(files.size,40);
- const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link','11-photo','12-members'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);assert.doesNotMatch(html,/<a[^>]+href="images\//);assert.equal((html.match(/class="actual-red-frame /g)||[]).length,34);
+ const files=await guideContents(src,appFiles);assert.equal(files.size,51);
+ const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link','11-photo','12-members'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);assert.doesNotMatch(html,/<a[^>]+href="images\//);assert.equal((html.match(/class="actual-red-frame /g)||[]).length,50);
  const classSection=html.match(/<section class="step"[^>]*id="m-09-class">.*?<\/section>/s)[0],catalogSection=html.match(/<section class="step"[^>]*id="m-01-library">.*?<\/section>/s)[0];assert.match(classSection,/09-class-mobile\.png/);assert.doesNotMatch(classSection,/01-add/);assert.match(catalogSection,/01-add-mobile\.png/);assert.match(html,/手機操作：領料單 Excel 的選檔入口（尚未選檔）/);assert.match(html,/選擇供應料件/);assert.match(html,/匯出整張單 Excel/);
  const receipt=JSON.parse(await readFile(new URL('capture.json',src),'utf8'));
  const popup=receipt.popupGuide;assert.equal(popup.raw.actualNativeChooser,true);assert.equal(popup.raw.productionWrites,false);assert.equal(popup.raw.privateFilesRead,false);assert.equal(popup.published.length,6);assert.equal(popup.raw.captures[1].sha256,popup.raw.captures[2].sha256);assert.doesNotMatch(html,/src="images\/material-preview-button-desktop\.png"/);
@@ -44,7 +44,7 @@ test('actual packaged existing-template guide is public static only, no versione
 test('every real operation screenshot has on-image ordered action labels and adjacent instructions',async()=>{
  const html=await readFile(new URL('../illustrated-sop/index.html',import.meta.url),'utf8');
  const figures=[...html.matchAll(/<figure[^>]*>[\s\S]*?<\/figure>/g)].map(m=>m[0]);
- assert.equal(figures.length,38);
+ assert.equal(figures.length,49);
  let total=0;
  for(const figure of figures){
   const image=figure.match(/<img[^>]+src="images\/([^"]+)"/);
@@ -56,7 +56,15 @@ test('every real operation screenshot has on-image ordered action labels and adj
   assert.ok(inside>figure.indexOf('<img')&&after>inside&&after<figure.indexOf('</figure>'),image[1]+' missing adjacent instruction');
   total+=labels.length;
  }
- assert.equal(total,50);
+ assert.equal(total,66);
 });
 
 test('red action annotations state actual operation purpose',async()=>{const redHTML=(await import('node:fs/promises')).readFile;const red=await redHTML(new URL('../illustrated-sop/index.html',import.meta.url),'utf8');assert.ok(red.includes(">1-2 建立未收錄料件<"));assert.ok(!red.includes(">1-2 點新增料件<"));});
+
+test('each isolated actual public manufacturer operation has before, editable state, and saved result',async()=>{
+ const src=new URL('../illustrated-sop/',import.meta.url),html=await readFile(new URL('index.html',src),'utf8'),r=JSON.parse(await readFile(new URL('capture.json',src),'utf8'));
+ const s=r.publicMissingOperations;assert.ok(s.sources.every(q=>q.noProductionWrites&&q.outward===0&&q.priceZeroNotQuotation));assert.equal(s.sources[0].checks.actualEdit,true);assert.equal(s.sources[0].checks.actualNote,true);assert.equal(s.sources[1].checks.actualAssociation,true);assert.equal(s.sources[1].checks.noDuplicate,true);
+ for(const [id,count] of [['05-edit',3],['06-note',3],['10-link',5]]){
+  const sections=[...html.matchAll(new RegExp('<section class="step" data-origin-topic="'+id+'" data-guide-mode="desktop"[^>]*>.*?</section>','gs'))].map(m=>m[0]);assert.equal(sections.join('').match(/<figure class="desktop">/g).length,count);assert.ok(sections.every(a=>a.includes('公開廠商料號 HT5790S-25')&&a.includes('零元不是正式報價')));
+ }
+});
