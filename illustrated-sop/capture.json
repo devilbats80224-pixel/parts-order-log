@@ -3919,5 +3919,219 @@
         ]
       }
     ]
+  },
+  "publicHostedPhoto": {
+    "schema": "parts-public-hosted-photo-guide-v1",
+    "raw": {
+      "schema": "actual-public-part-hosted-photo-v1",
+      "actualPostgres": true,
+      "productionWrites": false,
+      "source": {
+        "public/index.html": "d24b88fd66ad097ba9118de9e008526c53f216ce88742d036e8093c441112277",
+        "public/app.mjs": "c91f2796a1e9c3282a49006722c6146ff568989a40079dd1c1a64f51a0ac999c",
+        "public/model.mjs": "748b3669c4069a47967051fa3b5fb1ca23a8f00164cfd239c5c9f0e617261d6f",
+        "public/style.css": "dbbb22c5da775e217b285311a70c9fc9d84b1bab55cd334fb9c5f676f5eec976"
+      },
+      "publicProductURL": "https://www.foamtecintlwcc.com/product/ht5790s-25/",
+      "publicImageURL": "https://www.foamtecintlwcc.com/wp-content/uploads/2023/10/HT5790S-25.jpg",
+      "publicImageSHA": "003ff4b8c6919aa10442606d66acd4887296b31e5b72b00eabc173d6922b6ced",
+      "storedSHA": "03cdfd98d5b85af7537290bd3d7d22759040f1f1260c8078d067e614a2df0cc6",
+      "checks": {
+        "anonymousDenied": true,
+        "actualOwnerUpload": true,
+        "actualPhotoPersistence": true,
+        "actualOpenAndDismiss": true
+      },
+      "captures": [
+        {
+          "name": "public-photo-entry-desktop.png",
+          "mode": "desktop",
+          "sha256": "fb7b60988e8a39695744708e7ff85f4ff069dbf40f2b40ce942e0e8299c82a39",
+          "bytes": 82196,
+          "dimensions": [
+            1440,
+            920
+          ],
+          "controls": [
+            {
+              "text": "為正確料件新增圖片",
+              "x": 1034.515625,
+              "y": 483.046875,
+              "width": 50,
+              "height": 34
+            }
+          ]
+        },
+        {
+          "name": "public-photo-select-desktop.png",
+          "mode": "desktop",
+          "sha256": "2f920802db186647897fb51acece871adc03ca711b7485e1a0aea02b404d02f6",
+          "bytes": 79936,
+          "dimensions": [
+            1440,
+            920
+          ],
+          "controls": [
+            {
+              "text": "選取正確料件實物照片",
+              "x": 287,
+              "y": 427.578125,
+              "width": 866,
+              "height": 42
+            },
+            {
+              "text": "儲存此料號圖片",
+              "x": 287,
+              "y": 517.03125,
+              "width": 92,
+              "height": 42
+            }
+          ]
+        },
+        {
+          "name": "public-photo-saved-desktop.png",
+          "mode": "desktop",
+          "sha256": "2d0c58f3479b39bf456a7029b6bcbc83cee9d8e9e2b6c917d16adf62b72b2380",
+          "bytes": 86609,
+          "dimensions": [
+            1440,
+            920
+          ],
+          "controls": [
+            {
+              "text": "同一料件已顯示縮圖，可點開",
+              "x": 1034.515625,
+              "y": 535.234375,
+              "width": 48,
+              "height": 48
+            }
+          ]
+        },
+        {
+          "name": "public-photo-expanded-desktop.png",
+          "mode": "desktop",
+          "sha256": "cd8751ebb8be7469b400c7cf59afa7d4ea3b209c47cc4272c86e3acc00df3b1f",
+          "bytes": 108601,
+          "dimensions": [
+            1440,
+            920
+          ],
+          "controls": [
+            {
+              "text": "確認料件實物照片",
+              "x": 610,
+              "y": 411.5,
+              "width": 220,
+              "height": 139
+            }
+          ]
+        }
+      ],
+      "outward": 0
+    },
+    "artifact": {
+      "runId": 52804549076,
+      "artifactId": 18262288234,
+      "sha256": "68a0c7fa18be9972eaa34db32809b54f4d99bc66a29a63031b32fbbd49d07869"
+    },
+    "additionalVisibleFrames": "Manually verified exact visible original image part identity, change-photo control and close button; no new screenshot or invented popup.",
+    "captures": [
+      {
+        "name": "public-photo-entry-desktop.png",
+        "sha256": "fb7b60988e8a39695744708e7ff85f4ff069dbf40f2b40ce942e0e8299c82a39",
+        "bytes": 82196,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            460,
+            470,
+            286,
+            60
+          ],
+          [
+            1034.515625,
+            483.046875,
+            50,
+            34
+          ]
+        ]
+      },
+      {
+        "name": "public-photo-select-desktop.png",
+        "sha256": "2f920802db186647897fb51acece871adc03ca711b7485e1a0aea02b404d02f6",
+        "bytes": 79936,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            287,
+            427.578125,
+            866,
+            42
+          ],
+          [
+            287,
+            517.03125,
+            92,
+            42
+          ]
+        ]
+      },
+      {
+        "name": "public-photo-saved-desktop.png",
+        "sha256": "2d0c58f3479b39bf456a7029b6bcbc83cee9d8e9e2b6c917d16adf62b72b2380",
+        "bytes": 86609,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            1034.515625,
+            535.234375,
+            48,
+            48
+          ],
+          [
+            1087,
+            542,
+            62,
+            34
+          ]
+        ]
+      },
+      {
+        "name": "public-photo-expanded-desktop.png",
+        "sha256": "cd8751ebb8be7469b400c7cf59afa7d4ea3b209c47cc4272c86e3acc00df3b1f",
+        "bytes": 108601,
+        "dimensions": [
+          1440,
+          920
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            610,
+            411.5,
+            220,
+            139
+          ],
+          [
+            1112,
+            358,
+            41,
+            42
+          ]
+        ]
+      }
+    ]
   }
 }
