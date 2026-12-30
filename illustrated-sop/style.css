@@ -103,3 +103,12 @@ figure.mobile{max-width:410px;margin-left:auto;margin-right:auto}
 .sop-label-material-result-desktop-1{left:27.18750000%;top:82.49247137%;max-width:72.52678571%}
 .frame-popup-5-0{left:12.05128205%;top:81.39255036%;width:75.89743590%;height:2.36226303%}
 .sop-label-material-result-mobile-1{left:12.05128205%;top:84.58419727%;max-width:87.17948718%}
+
+.guide-mode-switch{display:flex;justify-content:center;gap:8px;margin:12px 0}.guide-mode-switch a{padding:10px 22px;border:1px solid #b1c5d2;border-radius:10px;background:#fff;color:#173a4b;font-weight:bold;text-decoration:none}.guide-mode-switch a:focus-visible{outline:3px solid #0c6b69;outline-offset:3px}.mode-mobile{display:none}.desktop-mode-link{background:#156c65!important;color:white!important}
+@media(max-width:760px){.mode-desktop{display:none}.mode-mobile{display:block}.guide-mode-switch .desktop-mode-link{background:white!important;color:#173a4b!important}.guide-mode-switch .mobile-mode-link{background:#156c65!important;color:white!important}}
+body:has(#guide-desktop:target,#guide-desktop :target) .mode-desktop,body:has(#guide-mobile:target,#guide-mobile :target) .mode-mobile{display:block}
+body:has(#guide-desktop:target,#guide-desktop :target) .mode-mobile,body:has(#guide-mobile:target,#guide-mobile :target) .mode-desktop{display:none}
+body:has(#guide-desktop:target,#guide-desktop :target) .desktop-mode-link,body:has(#guide-mobile:target,#guide-mobile :target) .mobile-mode-link{background:#156c65!important;color:white!important}
+body:has(#guide-desktop:target,#guide-desktop :target) .mobile-mode-link,body:has(#guide-mobile:target,#guide-mobile :target) .desktop-mode-link{background:white!important;color:#173a4b!important}
+.topic-actions{list-style:none;padding:0;color:#141414;line-height:1.55}.topic-actions li{margin:.5rem 0}.topic-images{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.topic-images figure{margin:0 auto;width:100%;max-width:1120px}.topic-images figure.mobile{max-width:393px;justify-self:center}
+@media print{.guide-mode-switch{display:none}.step{break-before:page}.topic-images figure{break-inside:avoid}}
