@@ -4,10 +4,12 @@ import {guideContents,guideFiles,verifySupplementalReceipt,verifyCurrentGuideRec
 test('actual packaged existing-template guide is public static only, no versioned duplicate, exact PNG type and bytes',async()=>{
  const src=new URL('../illustrated-sop/',import.meta.url),dist=new URL('../dist/',import.meta.url);
  const appFiles=new Map(await Promise.all(['index.html','app.mjs','model.mjs','style.css'].map(async p=>[p,await readFile(new URL('../public/'+p,import.meta.url))])));
- const files=await guideContents(src,appFiles);assert.equal(files.size,34);
- const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link','11-photo','12-members'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);assert.doesNotMatch(html,/<a[^>]+href="images\//);assert.equal((html.match(/class="actual-red-frame /g)||[]).length,26);
+ const files=await guideContents(src,appFiles);assert.equal(files.size,40);
+ const html=(await readFile(new URL('index.html',src),'utf8'));const workflow=html.indexOf('data-guide-section="workflow"'),appendix=html.indexOf('data-guide-section="appendix"');assert.ok(workflow>=0&&appendix>workflow);for(const id of ['01-library','02-order','03-track','04-excel'])assert.ok(html.indexOf('id="'+id+'"')>workflow&&html.indexOf('id="'+id+'"')<appendix);for(const id of ['05-edit','06-note','07-remove','08-column','09-class','10-link','11-photo','12-members'])assert.ok(html.indexOf('id="'+id+'"')>appendix);assert.match(html,/完整工作流程/);assert.match(html,/功能與按鈕詳解/);assert.doesNotMatch(html,/<a[^>]+href="images\//);assert.equal((html.match(/class="actual-red-frame /g)||[]).length,34);
  const classSection=html.match(/<section class="step" id="09-class">.*?<\/section>/s)[0],catalogSection=html.match(/<section class="step" id="01-library">.*?<\/section>/s)[0];assert.match(classSection,/09-class-mobile\.png/);assert.doesNotMatch(classSection,/01-add/);assert.match(catalogSection,/01-add-mobile\.png/);assert.match(html,/手機操作：領料單 Excel 的選檔入口（尚未選檔）/);assert.match(html,/選擇供應料件/);assert.match(html,/匯出整張單 Excel/);
  const receipt=JSON.parse(await readFile(new URL('capture.json',src),'utf8'));
+ const popup=receipt.popupGuide;assert.equal(popup.raw.actualNativeChooser,true);assert.equal(popup.raw.productionWrites,false);assert.equal(popup.raw.privateFilesRead,false);assert.equal(popup.published.length,6);assert.equal(popup.raw.captures[1].sha256,popup.raw.captures[2].sha256);assert.doesNotMatch(html,/src="images\/material-preview-button-desktop\.png"/);
+
  const trash=verifyOrderTrashGuideReceipt(receipt);assert.equal(trash.captures.length,6);
  const trashSection=html.match(/<section class="step" id="07-remove">.*?<\/section>/s)[0];
  for(const q of trash.captures)assert.ok(trashSection.includes('images/'+q.name));
@@ -35,4 +37,24 @@ test('actual packaged existing-template guide is public static only, no versione
  assert.equal((await fetch(base+'/_build/'+version+'/sop/index.html')).status,404);
  assert.equal((await fetch(base+'/sop/capture.json')).status,404);
  }finally{await new Promise(r=>server.close(r));}
+});
+
+// Every authentic captured picture must carry its own red numbered action,
+// not just a separate paragraph or an annotation-free gallery.
+test('every real operation screenshot has on-image ordered action labels and adjacent instructions',async()=>{
+ const html=await readFile(new URL('../illustrated-sop/index.html',import.meta.url),'utf8');
+ const figures=[...html.matchAll(/<figure[^>]*>[\s\S]*?<\/figure>/g)].map(m=>m[0]);
+ assert.equal(figures.length,38);
+ let total=0;
+ for(const figure of figures){
+  const image=figure.match(/<img[^>]+src="images\/([^"]+)"/);
+  assert.ok(image);
+  const labels=[...figure.matchAll(/<span class="sop-step-label [^"]+">([^<]+)<\/span>/g)];
+  assert.ok(labels.length>=1,image[1]+' missing on-image action');
+  for(const label of labels){assert.match(label[1],/^\d+-\d+(?:\.\d+)? .+/);assert.match(label[1],/[㐀-鿿]/);}
+  const inside=figure.lastIndexOf('class="sop-step-label'),after=figure.indexOf('class="sop-picture-instruction"');
+  assert.ok(inside>figure.indexOf('<img')&&after>inside&&after<figure.indexOf('</figure>'),image[1]+' missing adjacent instruction');
+  total+=labels.length;
+ }
+ assert.equal(total,50);
 });
