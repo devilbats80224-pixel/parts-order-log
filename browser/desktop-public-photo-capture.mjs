@@ -26,7 +26,7 @@ try{
  const req=(name,b,c='')=>api(new Request(origin+'/api/gateway?__r='+name,b===undefined?{headers:{cookie:c}}:{method:'POST',headers:{origin,cookie:c,'content-type':'application/json'},body:JSON.stringify(b)}));
  const auth=await req('enter',{mode:'owner',code:owner});assert.equal(auth.status,200);
  const cookie=auth.headers.get('set-cookie').split(';')[0];
- const add=await req('state',{type:'part',machine:'',name:'MiraWIPES 高纖無塵布',vendor:'HT5790S-25',internal:'',price:'0'},cookie);assert.equal(add.status,200);const part=(await add.json()).parts.find(x=>x.vendor==='HT5790S-25');assert.ok(part);
+ phase='create isolated public manufacturer part';const add=await req('state',{type:'part',machine:'操作分類A',machineModel:'AMAT Endura',name:'MiraWIPES 高纖無塵布',vendor:'HT5790S-25',internal:'',price:'0'},cookie);assert.equal(add.status,200);const part=(await add.json()).parts.find(x=>x.vendor==='HT5790S-25');assert.ok(part);
  assert.equal((await req('part-photo/'+part.id)).status,401);checks.anonymousDenied=true;
  server=createServer(async(q,s)=>{const path=new URL(q.url,'http://localhost').pathname;try{if(path.startsWith('/api/')){const headers=new Headers(q.headers);if(headers.get('origin')===base)headers.set('origin',origin);const r=await api(new Request(origin+'/api/gateway?__r='+encodeURIComponent(path.slice(5)),{method:q.method,headers,body:q.method==='POST'?q:undefined,duplex:'half'}));s.writeHead(r.status,Object.fromEntries(r.headers));s.end(Buffer.from(await r.arrayBuffer()));return;}if(!await sendWebAsset(q,s,path)){s.writeHead(404);s.end();}}catch{if(!s.headersSent)s.writeHead(500);s.end();}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
