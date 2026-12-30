@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';import {chromium,webkit} from 'playwright';import {app} from '../server.mjs';import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';import {createHash} from 'node:crypto';import {join} from 'node:path';import {spawnSync} from 'node:child_process';
+const [out,home]=process.argv.slice(2);assert.ok(out&&home);await mkdir(out,{recursive:true});await mkdir(join(home,'Documents','SOP-Public'),{recursive:true});const workbook=join(home,'Documents','SOP-Public','公開範例訂單.xlsx');
+const H=b=>createHash('sha256').update(b).digest('hex'),source=Object.fromEntries(await Promise.all(['index.html','app.mjs','model.mjs','material-ui.mjs','order-export.mjs','style.css'].map(async n=>[n,H(await readFile('public/'+n))]))),captures=[];
+function cmd(program,...args){const o=spawnSync(program,args,{encoding:'utf8',timeout:15000});if(o.status!==0||o.error)throw Error(program+' failed');return o.stdout.trim();}
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),key=(...args)=>cmd('xdotool','key','--clearmodifiers',...args);
+function active(){const id=cmd('xdotool','getactivewindow');return {id,title:cmd('xdotool','getwindowname',id),geometry:cmd('xdotool','getwindowgeometry','--shell',id)}}
+async function record(name,bytes,controls,extra={}){const dimensions=[bytes.readUInt32BE(16),bytes.readUInt32BE(20)];assert.ok(controls.length&&controls.every(({x,y,width,height})=>x>=0&&y>=0&&x+width<=dimensions[0]+1&&y+height<=dimensions[1]+1));await writeFile(join(out,name),bytes,{flag:'wx'});captures.push({name,sha256:H(bytes),bytes:bytes.length,dimensions,cssWidth:dimensions[0],controls,...extra});}
+const env={...process.env,HOME:home,XDG_CONFIG_HOME:join(home,'.config'),XDG_CACHE_HOME:join(home,'.cache'),XDG_DATA_HOME:join(home,'.local','share'),LANG:'en_US.UTF-8',LC_ALL:'en_US.UTF-8'};
+for(const [name,engine,width] of [['desktop',chromium,1280],['mobile',webkit,390]]){
+ const server=app(':memory:');await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;let browser,context;
+ try{
+  // Only the exact four already-public fields visible in the existing SOP
+  // example are copied to an isolated ledger, never actual order access.
+  async function mutate(v){const r=await fetch(origin+'/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(v)});assert.equal(r.status,200);return r.json();}
+  const s=await mutate({type:'part',name:'Coil',machine:'HSSBA1',vendor:'15989',internal:'54888',price:'500'});const part=s.parts.find(x=>x.internal==='54888');assert.ok(part);
+  const seeded=await mutate({type:'create',rows:[{partId:part.id,key:'54888',machine:'HSSBA1',qty:2}]});assert.equal(seeded.orders.length,1);
+  browser=await engine.launch(name==='desktop'?{headless:false,env,args:['--no-first-run','--disable-default-apps','--disable-features=Translate','--start-maximized','--window-size=1440,1000']}:{});
+  context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:1,isMobile:name==='mobile',hasTouch:name==='mobile',serviceWorkers:'block',acceptDownloads:true,locale:'zh-TW'});let outward=0;await context.route(/^https?:/,r=>{if(r.request().url().startsWith(origin+'/'))return r.continue();outward++;return r.abort();});const p=await context.newPage();await p.goto(origin);
+  async function shot(key,targets){await p.evaluate(()=>document.activeElement?.blur());await targets[0].evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest'}));const controls=[];for(const x of targets){const b=await x.boundingBox();assert.ok(b&&b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=845,key+' '+JSON.stringify(b));controls.push(b);}const bytes=await p.screenshot({animations:'disabled',scale:'css'});await record(key+'-'+name+'.png',bytes,controls);}
+  // The actual app emits the workbook, using the exact prior public Coil row.
+  if(name==='desktop'){await p.getByRole('button',{name:'匯出訂單 Excel'}).click();const dl=p.locator('#order-export-download');const [download]=await Promise.all([p.waitForEvent('download'),dl.click()]);await copyFile(await download.path(),workbook);await download.delete();assert.ok((await readFile(workbook)).length>400);}
+  await p.getByRole('button',{name:'匯入領料單 Excel'}).click();const file=p.locator('#material-file');await file.waitFor();
+  if(name==='desktop'){
+   void file.click().catch(()=>{});let modal;for(let i=0;i<40;i++){try{const w=active();if(/select|choose|open|file/i.test(w.title)&&!/Chromium|Chrome|料件訂單/i.test(w.title)){modal=w;break;}}catch{}await wait(200);}assert.ok(modal,'actual OS chooser opened');
+   key('ctrl+l');await wait(200);cmd('xdotool','type','--clearmodifiers','--delay','10',workbook);await wait(300);assert.equal(active().id,modal.id);
+   const geom=Object.fromEntries(modal.geometry.split('\n').map(s=>s.split('=')));const gx=Number(geom.X),gy=Number(geom.Y),gw=Number(geom.WIDTH),gh=Number(geom.HEIGHT);assert.ok(gw>300&&gh>200);
+   const native=join(out,'native-selection-tmp.png');cmd('import','-window','root',native);
+   const b=await readFile(native),controls=[{x:gx+105,y:gy+40,width:gw-125,height:32},{x:gx+gw-100,y:gy+gh-63,width:90,height:47}];await record('material-native-desktop.png',b,controls,{nativeOS:true,windowTitle:modal.title,windowGeometry:modal.geometry});await (await import('node:fs/promises')).unlink(native);
+   key('Return');await wait(700);if(active().id===modal.id)cmd('xdotool','mousemove',String(gx+gw-49),String(gy+gh-38),'click','1');await p.waitForFunction(()=>document.querySelector('#material-file')?.files?.[0]?.name==='公開範例訂單.xlsx');
+  }else await file.setInputFiles(workbook);
+  const batch=p.locator('#material-batch');await batch.waitFor();await batch.selectOption({index:1});const partMap=p.locator('select[data-map="part"]');const opts=await partMap.locator('option').allTextContents();const found=opts.findIndex(x=>x.includes('台積料號'));assert.ok(found>0);await partMap.selectOption({index:found});await shot('material-mapping',[partMap]);
+  const preview=p.locator('#material-review');await shot('material-preview-button',[preview]);await preview.click();const row=p.locator('[data-material-row="0"]');await row.waitFor();assert.match(await row.innerText(),/54888.*Coil/s);assert.match(await row.innerText(),/沒有要補的新值/);await shot('material-result',[row.locator('[data-material-status]')]);await p.keyboard.press('Escape');assert.equal((await (await fetch(origin+'/api/state')).json()).orders[0].mr,'');assert.equal(outward,0);
+ }finally{await context?.close();await browser?.close();await new Promise(r=>server.close(r));}
+}
+await writeFile(join(out,'capture.json'),JSON.stringify({schema:'parts-numbered-real-native-workbook-guide-v1',source,commit:process.env.GITHUB_SHA,publicPriorCapture:'actual-catalog-result-desktop.png + actual-order-full-desktop.png',isolatedLedger:true,originalWorkbookNotUploaded:true,productionWrites:false,privateFilesRead:false,actualNativeChooser:true,actualMappingPreview:true,workbookSHA:H(await readFile(workbook)),captures},null,2)+'\n');
