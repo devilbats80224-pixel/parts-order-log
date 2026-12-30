@@ -1,0 +1,56 @@
+name: Isolated public manufacturer photo guide capture
+on:
+  push:
+    branches: [docs/independent-guide-modes-20261231]
+    paths:
+      - browser/desktop-public-photo-capture.mjs
+      - .github/workflows/public-photo-guide-capture.yml
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: parts_ci
+          POSTGRES_PASSWORD: fixture-admin-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d parts_ci"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Original manufacturer image and actual hosted browser round trip
+        env:
+          PARTS_TEST_ADMIN_URL: postgresql://postgres:fixture-admin-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/parts_ci
+          PARTS_PUBLIC_CAPTURE_DIR: ${{ runner.temp }}/parts-public-photo
+          PARTS_PUBLIC_PHOTO_PATH: ${{ runner.temp }}/HT5790S-25.jpg
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 30 'https://www.foamtecintlwcc.com/wp-content/uploads/2023/10/HT5790S-25.jpg' -o "$PARTS_PUBLIC_PHOTO_PATH"
+          printf '003ff4b8c6919aa10442606d66acd4887296b31e5b72b00eabc173d6922b6ced  %s\n' "$PARTS_PUBLIC_PHOTO_PATH" | sha256sum --check --status
+          node browser/desktop-public-photo-capture.mjs 2>&1 | tee /tmp/public-photo-capture.log || {
+            printf '### Actual owner photo guide capture failed\nExpected: original manufacturer product photo selected, saved to isolated Postgres, shown as same part thumbnail and expanded.\nActual first case:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            head -40 /tmp/public-photo-capture.log >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: actual-public-manufacturer-photo-guide
+          path: ${{ runner.temp }}/parts-public-photo/
+          if-no-files-found: error
+          retention-days: 2
