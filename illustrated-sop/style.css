@@ -103,3 +103,62 @@ figure.mobile{max-width:410px;margin-left:auto;margin-right:auto}
 .sop-label-material-result-desktop-1{left:27.18750000%;top:82.49247137%;max-width:72.52678571%}
 .frame-popup-5-0{left:12.05128205%;top:81.39255036%;width:75.89743590%;height:2.36226303%}
 .sop-label-material-result-mobile-1{left:12.05128205%;top:84.58419727%;max-width:87.17948718%}
+
+.guide-mode-switch{display:flex;justify-content:center;gap:8px;margin:12px 0}.guide-mode-switch a{padding:10px 22px;border:1px solid #b1c5d2;border-radius:10px;background:#fff;color:#173a4b;font-weight:bold;text-decoration:none}.guide-mode-switch a:focus-visible{outline:3px solid #0c6b69;outline-offset:3px}.mode-mobile{display:none}.desktop-mode-link{background:#156c65!important;color:white!important}
+@media(max-width:760px){.mode-desktop{display:none}.mode-mobile{display:block}.guide-mode-switch .desktop-mode-link{background:white!important;color:#173a4b!important}.guide-mode-switch .mobile-mode-link{background:#156c65!important;color:white!important}}
+body:has(#guide-desktop:target,#guide-desktop :target) .mode-desktop,body:has(#guide-mobile:target,#guide-mobile :target) .mode-mobile{display:block}
+body:has(#guide-desktop:target,#guide-desktop :target) .mode-mobile,body:has(#guide-mobile:target,#guide-mobile :target) .mode-desktop{display:none}
+body:has(#guide-desktop:target,#guide-desktop :target) .desktop-mode-link,body:has(#guide-mobile:target,#guide-mobile :target) .mobile-mode-link{background:#156c65!important;color:white!important}
+body:has(#guide-desktop:target,#guide-desktop :target) .mobile-mode-link,body:has(#guide-mobile:target,#guide-mobile :target) .desktop-mode-link{background:white!important;color:#173a4b!important}
+.topic-actions{list-style:none;padding:0;color:#141414;line-height:1.55}.topic-actions li{margin:.5rem 0}.topic-images{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.topic-images figure{margin:0 auto;width:100%;max-width:1120px}.topic-images figure.mobile{max-width:393px;justify-self:center}
+@media print{.guide-mode-switch{display:none}.step{break-before:page}.topic-images figure{break-inside:avoid}}
+
+.frame-public-0-0{left:63.62738715%;top:71.22112772%;width:6.26193576%;height:3.26086957%}
+.sop-label-public-0-0{left:63.61111111%;top:76.63043478%;max-width:36.11111111%}
+.frame-public-1-0{left:63.62738715%;top:73.57167120%;width:9.54861111%;height:4.56521739%}
+.sop-label-public-1-0{left:63.61111111%;top:80.32608696%;max-width:36.11111111%}
+.frame-public-1-1{left:73.52322049%;top:74.22384511%;width:3.21180556%;height:3.91304348%}
+.sop-label-public-1-1{left:73.47222222%;top:85.86956522%;max-width:26.25000000%}
+.frame-public-2-0{left:62.93294271%;top:76.67629076%;width:7.65082465%;height:5.21739130%}
+.sop-label-public-2-0{left:62.84722222%;top:83.69565217%;max-width:36.87500000%}
+.frame-public-3-0{left:16.11111111%;top:68.41542120%;width:4.52799479%;height:3.47826087%}
+.sop-label-public-3-0{left:21.52777778%;top:67.93478261%;max-width:78.19444444%}
+.frame-public-4-0{left:16.80555556%;top:75.65726902%;width:12.56944444%;height:3.91304348%}
+.sop-label-public-4-0{left:16.87500000%;top:81.63043478%;max-width:82.84722222%}
+.frame-public-4-1{left:29.93055556%;top:75.00509511%;width:6.38888889%;height:4.56521739%}
+.sop-label-public-4-1{left:31.25000000%;top:81.41304348%;max-width:68.47222222%}
+.frame-public-5-0{left:16.11111111%;top:68.87398098%;width:63.38867188%;height:2.55944293%}
+.sop-label-public-5-0{left:16.31944444%;top:72.17391304%;max-width:83.40277778%}
+.frame-public-6-0{left:20.90277778%;top:47.30808424%;width:8.61111111%;height:4.56521739%}
+.sop-label-public-6-0{left:20.97222222%;top:42.39130435%;max-width:78.75000000%}
+.frame-public-7-0{left:28.95833333%;top:50.76426630%;width:42.08333333%;height:4.56521739%}
+.sop-label-public-7-0{left:29.02777778%;top:46.08695652%;max-width:70.69444444%}
+.frame-public-7-1{left:28.95833333%;top:56.19904891%;width:42.08333333%;height:4.56521739%}
+.sop-label-public-7-1{left:29.16666667%;top:62.50000000%;max-width:70.55555556%}
+.frame-public-8-0{left:15.06944444%;top:27.28260870%;width:69.86111111%;height:4.34782609%}
+.sop-label-public-8-0{left:15.13888889%;top:21.73913043%;max-width:84.58333333%}
+.frame-public-8-1{left:76.31184896%;top:58.17764946%;width:7.76692708%;height:3.91304348%}
+.sop-label-public-8-1{left:72.91666667%;top:52.50000000%;max-width:26.80555556%}
+.frame-public-9-0{left:28.95833333%;top:53.36107337%;width:42.08333333%;height:7.17391304%}
+.sop-label-public-9-0{left:29.02777778%;top:48.91304348%;max-width:70.69444444%}
+.frame-public-9-1{left:64.65277778%;top:78.14707880%;width:6.38888889%;height:4.56521739%}
+.sop-label-public-9-1{left:64.58333333%;top:84.13043478%;max-width:35.13888889%}
+.frame-public-10-0{left:23.88888889%;top:57.50000000%;width:11.59722222%;height:12.82608696%}
+.sop-label-public-10-0{left:23.88888889%;top:72.82608696%;max-width:75.83333333%}
+
+.frame-photo-0-0{left:31.94444444%;top:51.08695652%;width:19.86111111%;height:6.52173913%}
+.sop-label-photo-0-0{left:31.94444444%;top:59.78260870%;max-width:67.77777778%}
+.frame-photo-0-1{left:71.84136285%;top:52.50509511%;width:3.47222222%;height:3.69565217%}
+.sop-label-photo-0-1{left:70.13888889%;top:59.23913043%;max-width:29.58333333%}
+.frame-photo-1-0{left:19.93055556%;top:46.47588315%;width:60.13888889%;height:4.56521739%}
+.sop-label-photo-1-0{left:36.11111111%;top:41.52173913%;max-width:63.61111111%}
+.frame-photo-1-1{left:19.93055556%;top:56.19904891%;width:6.38888889%;height:4.56521739%}
+.sop-label-photo-1-1{left:28.12500000%;top:55.97826087%;max-width:71.59722222%}
+.frame-photo-2-0{left:71.84136285%;top:58.17764946%;width:3.33333333%;height:5.21739130%}
+.sop-label-photo-2-0{left:65.97222222%;top:65.97826087%;max-width:33.75000000%}
+.frame-photo-2-1{left:75.48611111%;top:58.91304348%;width:4.30555556%;height:3.69565217%}
+.sop-label-photo-2-1{left:75.48611111%;top:70.76086957%;max-width:24.23611111%}
+.frame-photo-3-0{left:42.36111111%;top:44.72826087%;width:15.27777778%;height:15.10869565%}
+.sop-label-photo-3-0{left:42.36111111%;top:61.73913043%;max-width:57.36111111%}
+.frame-photo-3-1{left:77.22222222%;top:38.91304348%;width:2.84722222%;height:4.56521739%}
+.sop-label-photo-3-1{left:60.76388889%;top:38.58695652%;max-width:38.95833333%}
