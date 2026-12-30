@@ -36,3 +36,23 @@ test('actual packaged existing-template guide is public static only, no versione
  assert.equal((await fetch(base+'/sop/capture.json')).status,404);
  }finally{await new Promise(r=>server.close(r));}
 });
+
+// Every authentic captured picture must carry its own red numbered action,
+// not just a separate paragraph or an annotation-free gallery.
+test('every real operation screenshot has on-image ordered action labels and adjacent instructions',async()=>{
+ const html=await readFile(new URL('../illustrated-sop/index.html',import.meta.url),'utf8');
+ const figures=[...html.matchAll(/<figure[^>]*>[\s\S]*?<\/figure>/g)].map(m=>m[0]);
+ assert.equal(figures.length,32);
+ let total=0;
+ for(const figure of figures){
+  const image=figure.match(/<img[^>]+src="images\/([^"]+)"/);
+  assert.ok(image);
+  const labels=[...figure.matchAll(/<span class="sop-step-label [^"]+">([^<]+)<\/span>/g)];
+  assert.ok(labels.length>=1,image[1]+' missing on-image action');
+  for(const label of labels){assert.match(label[1],/^\d+-\d+(?:\.\d+)? .+/);assert.match(label[1],/[㐀-鿿]/);}
+  const inside=figure.lastIndexOf('class="sop-step-label'),after=figure.indexOf('class="sop-picture-instruction"');
+  assert.ok(inside>figure.indexOf('<img')&&after>inside&&after<figure.indexOf('</figure>'),image[1]+' missing adjacent instruction');
+  total+=labels.length;
+ }
+ assert.equal(total,42);
+});
