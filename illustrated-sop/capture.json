@@ -3090,5 +3090,289 @@
         ]
       }
     ]
+  },
+  "popupGuide": {
+    "runId": 52688632362,
+    "artifactId": 18213734200,
+    "artifactSHA": "57cb49836eb940c9853a17bede5ef12571d79feb0b8531bc5a888ba8bea6b413",
+    "raw": {
+      "schema": "parts-numbered-real-native-workbook-guide-v1",
+      "source": {
+        "index.html": "d24b88fd66ad097ba9118de9e008526c53f216ce88742d036e8093c441112277",
+        "app.mjs": "c91f2796a1e9c3282a49006722c6146ff568989a40079dd1c1a64f51a0ac999c",
+        "model.mjs": "748b3669c4069a47967051fa3b5fb1ca23a8f00164cfd239c5c9f0e617261d6f",
+        "material-ui.mjs": "3b39aada33a6efb848ab3ccf003c92461fabe8c800bbd2af945ec8d80f8dc0c3",
+        "order-export.mjs": "2415ed51c2e6c2e2fdf2c0b5d276bc015fb8d9fb9d8750e233b8d3b4607d1b74",
+        "style.css": "dbbb22c5da775e217b285311a70c9fc9d84b1bab55cd334fb9c5f676f5eec976"
+      },
+      "commit": "1d63eb4643134c54f443847af2934d06be5fa0f5",
+      "publicPriorCapture": "actual-catalog-result-desktop.png + actual-order-full-desktop.png",
+      "isolatedLedger": true,
+      "originalWorkbookNotUploaded": true,
+      "productionWrites": false,
+      "privateFilesRead": false,
+      "actualNativeChooser": true,
+      "actualMappingPreview": true,
+      "workbookSHA": "b954265097c1218b5f82c00210986ecdad4c1b4a093c67ccbde164c11805e190",
+      "captures": [
+        {
+          "name": "material-native-desktop.png",
+          "sha256": "e54a72dd5f7a0fed529149f632117d14a3644d58dcb16068973c64862178cd70",
+          "bytes": 40306,
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "cssWidth": 1440,
+          "controls": [
+            {
+              "x": 189,
+              "y": 122,
+              "width": 999,
+              "height": 32
+            },
+            {
+              "x": 1108,
+              "y": 841,
+              "width": 90,
+              "height": 47
+            }
+          ],
+          "nativeOS": true,
+          "windowTitle": "Open File",
+          "windowGeometry": "WINDOW=6291462\nX=84\nY=82\nWIDTH=1124\nHEIGHT=822\nSCREEN=0"
+        },
+        {
+          "name": "material-mapping-desktop.png",
+          "sha256": "057db5a75f6ab24dd180234bceff5f9667f750d93e758d2b4e7e71cf5087c60a",
+          "bytes": 149311,
+          "dimensions": [
+            1280,
+            844
+          ],
+          "cssWidth": 1280,
+          "controls": [
+            {
+              "x": 337,
+              "y": 471.953125,
+              "width": 299,
+              "height": 42
+            }
+          ]
+        },
+        {
+          "name": "material-preview-button-desktop.png",
+          "sha256": "057db5a75f6ab24dd180234bceff5f9667f750d93e758d2b4e7e71cf5087c60a",
+          "bytes": 149311,
+          "dimensions": [
+            1280,
+            844
+          ],
+          "cssWidth": 1280,
+          "controls": [
+            {
+              "x": 337,
+              "y": 730.609375,
+              "width": 124,
+              "height": 42
+            }
+          ]
+        },
+        {
+          "name": "material-result-desktop.png",
+          "sha256": "3d89cfb2a3ca0dcfbe0cdb584f4533798c9d5ef10392cadc0816762ad7954231",
+          "bytes": 144039,
+          "dimensions": [
+            1280,
+            844
+          ],
+          "cssWidth": 1280,
+          "controls": [
+            {
+              "x": 348,
+              "y": 667.75,
+              "width": 584,
+              "height": 19.953125
+            }
+          ]
+        },
+        {
+          "name": "material-mapping-mobile.png",
+          "sha256": "21917781a5df2cdbdc192f3119cc7a41a3e84f64de9d5146cc16c6f5accf0863",
+          "bytes": 83899,
+          "dimensions": [
+            390,
+            844
+          ],
+          "cssWidth": 390,
+          "controls": [
+            {
+              "x": 36,
+              "y": 396.703125,
+              "width": 318,
+              "height": 49
+            }
+          ]
+        },
+        {
+          "name": "material-preview-button-mobile.png",
+          "sha256": "c2da358e5f102716923cc86addb798a127969d3ff8789059993af25ae8317221",
+          "bytes": 79497,
+          "dimensions": [
+            390,
+            844
+          ],
+          "cssWidth": 390,
+          "controls": [
+            {
+              "x": 36,
+              "y": 733.515625,
+              "width": 124,
+              "height": 42
+            }
+          ]
+        },
+        {
+          "name": "material-result-mobile.png",
+          "sha256": "3585949d7eb67f439177e13201c2239dc8996ffb154af5c99ada5a08d56f9b3a",
+          "bytes": 88262,
+          "dimensions": [
+            390,
+            844
+          ],
+          "cssWidth": 390,
+          "controls": [
+            {
+              "x": 47,
+              "y": 686.953125,
+              "width": 296,
+              "height": 19.9375
+            }
+          ]
+        }
+      ]
+    },
+    "published": [
+      {
+        "name": "material-native-desktop.png",
+        "sha256": "e54a72dd5f7a0fed529149f632117d14a3644d58dcb16068973c64862178cd70",
+        "bytes": 40306,
+        "dimensions": [
+          1440,
+          1000
+        ],
+        "cssWidth": 1440,
+        "frames": [
+          [
+            246,
+            68,
+            955,
+            34
+          ],
+          [
+            1115,
+            844,
+            85,
+            34
+          ]
+        ]
+      },
+      {
+        "name": "material-mapping-desktop.png",
+        "sha256": "057db5a75f6ab24dd180234bceff5f9667f750d93e758d2b4e7e71cf5087c60a",
+        "bytes": 149311,
+        "dimensions": [
+          1280,
+          844
+        ],
+        "cssWidth": 1280,
+        "frames": [
+          [
+            337,
+            471.953125,
+            299,
+            42
+          ],
+          [
+            337,
+            730.609375,
+            124,
+            42
+          ]
+        ]
+      },
+      {
+        "name": "material-mapping-mobile.png",
+        "sha256": "21917781a5df2cdbdc192f3119cc7a41a3e84f64de9d5146cc16c6f5accf0863",
+        "bytes": 83899,
+        "dimensions": [
+          390,
+          844
+        ],
+        "cssWidth": 390,
+        "frames": [
+          [
+            36,
+            396.703125,
+            318,
+            49
+          ]
+        ]
+      },
+      {
+        "name": "material-preview-button-mobile.png",
+        "sha256": "c2da358e5f102716923cc86addb798a127969d3ff8789059993af25ae8317221",
+        "bytes": 79497,
+        "dimensions": [
+          390,
+          844
+        ],
+        "cssWidth": 390,
+        "frames": [
+          [
+            36,
+            733.515625,
+            124,
+            42
+          ]
+        ]
+      },
+      {
+        "name": "material-result-desktop.png",
+        "sha256": "3d89cfb2a3ca0dcfbe0cdb584f4533798c9d5ef10392cadc0816762ad7954231",
+        "bytes": 144039,
+        "dimensions": [
+          1280,
+          844
+        ],
+        "cssWidth": 1280,
+        "frames": [
+          [
+            348,
+            667.75,
+            584,
+            19.953125
+          ]
+        ]
+      },
+      {
+        "name": "material-result-mobile.png",
+        "sha256": "3585949d7eb67f439177e13201c2239dc8996ffb154af5c99ada5a08d56f9b3a",
+        "bytes": 88262,
+        "dimensions": [
+          390,
+          844
+        ],
+        "cssWidth": 390,
+        "frames": [
+          [
+            47,
+            686.953125,
+            296,
+            19.9375
+          ]
+        ]
+      }
+    ]
   }
 }

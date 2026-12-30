@@ -85,3 +85,21 @@ figure.mobile{max-width:410px;margin-left:auto;margin-right:auto}
 .sop-step-label,.desktop .sop-step-label{font-size:1.36cqw;line-height:1.15;padding:0.27cqw 0.50cqw;border-width:0.10cqw;border-radius:0.35cqw}
 .mobile .sop-step-label{font-size:3.40cqw;line-height:1.15;padding:0.55cqw 1.05cqw;border-width:0.26cqw;border-radius:0.65cqw}
 @media(max-width:900px){.context-zoom:checked~.operation-context .sop-step-label{font-size:1.36cqw;padding:0.27cqw 0.50cqw}}
+
+.native-picker-only figure{max-width:1120px;margin:12px auto}.mobile-picker-followthrough figure{max-width:393px;margin:12px auto}
+.frame-popup-0-0{left:17.08333333%;top:6.80000000%;width:66.31944444%;height:3.40000000%}
+.sop-label-material-native-desktop-1{left:17.08333333%;top:11.16000000%;max-width:82.63095238%}
+.frame-popup-0-1{left:77.43055556%;top:84.40000000%;width:5.90277778%;height:3.40000000%}
+.sop-label-material-native-desktop-2{left:76.85714286%;top:88.76000000%;max-width:22.85714286%}
+.frame-popup-1-0{left:26.32812500%;top:55.91861671%;width:23.35937500%;height:4.97630332%}
+.sop-label-material-mapping-desktop-1{left:26.32812500%;top:51.00776137%;max-width:73.38616071%}
+.frame-popup-1-1{left:26.32812500%;top:86.56509182%;width:9.68750000%;height:4.97630332%}
+.sop-label-material-mapping-desktop-2{left:26.32812500%;top:81.65423649%;max-width:73.38616071%}
+.frame-popup-2-0{left:9.23076923%;top:47.00273993%;width:81.53846154%;height:5.80568720%}
+.sop-label-material-mapping-mobile-1{left:9.23076923%;top:43.09278732%;max-width:90.00000000%}
+.frame-popup-3-0{left:9.23076923%;top:86.90943424%;width:31.79487179%;height:4.97630332%}
+.sop-label-material-preview-button-mobile-1{left:9.23076923%;top:82.99948164%;max-width:90.00000000%}
+.frame-popup-4-0{left:27.18750000%;top:79.11729858%;width:45.62500000%;height:2.36411434%}
+.sop-label-material-result-desktop-1{left:27.18750000%;top:82.49247137%;max-width:72.52678571%}
+.frame-popup-5-0{left:12.05128205%;top:81.39255036%;width:75.89743590%;height:2.36226303%}
+.sop-label-material-result-mobile-1{left:12.05128205%;top:84.58419727%;max-width:87.17948718%}
